@@ -1,0 +1,22 @@
+{% extends "events/checkout/base.html" %}
+
+{% block panel %}
+<div class="result">
+  {% if status == "paid" %}
+    <i class="bi bi-check-circle-fill result__icon result__icon--ok"></i>
+    <h2>Bedankt{% if payment.first_name %}, {{ payment.first_name }}{% endif %}!</h2>
+    <p>Je bestelling is gelukt. Je tickets zijn onderweg naar <strong>{{ payment.mail|default:"je mailbox" }}</strong>.
+       Niets ontvangen binnen 10 minuten? Kijk ook in je spam-map.</p>
+  {% elif status == "open" %}
+    <i class="bi bi-hourglass-split result__icon"></i>
+    <h2>Je betaling wordt verwerkt</h2>
+    <p>Zodra Mollie de betaling bevestigt, sturen we je tickets per e-mail. Dit kan enkele minuten duren.</p>
+  {% else %}
+    <i class="bi bi-x-circle-fill result__icon result__icon--bad"></i>
+    <h2>De betaling is niet gelukt</h2>
+    <p>Er is niets aangerekend. Je kan het opnieuw proberen.</p>
+    <a class="btn btn--primary" href="{% url 'events:checkout_tickets' event.slug %}">Opnieuw proberen</a>
+  {% endif %}
+  <p><a href="{{ event.get_absolute_url }}">← Terug naar {{ event.title }}</a></p>
+</div>
+{% endblock %}

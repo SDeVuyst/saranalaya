@@ -1,199 +1,247 @@
-import json
-from decimal import Decimal
+import logging
 
-from django.contrib.admin.views.decorators import staff_member_required
-from django.forms import ValidationError
-from django.http import HttpResponse, HttpResponseNotFound, HttpResponseRedirect, JsonResponse
-from django.shortcuts import (get_list_or_404, get_object_or_404, redirect,
-                              render)
+from django import forms
+from django.core import signing
+from django.core.exceptions import ValidationError
+from django.http import Http404, HttpResponse, HttpResponseNotFound
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.utils.translation import gettext_lazy as _
+from django.utils import timezone, translation
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
-from .models import Event, Participant, Payment, PaymentStatus, Ticket
-from .utils import helpers
+from . import checkout
+from .models import Event, EventStatus, Payment, PaymentStatus
 from .payment import MollieClient
 
-
-def eventpage(request, id):
-    event = get_object_or_404(Event, pk=id)
-    tickets = get_list_or_404(Ticket, event_id=event.id)
-
-    context = {
-        'event': event,
-        'tickets': tickets
-    }
-
-    return render(request, 'event.html', context)
+logger = logging.getLogger(__name__)
+PREVIEW_SALT = "events.preview"
+DESIGN_FIELDS = ["theme", "color_primary", "color_accent", "color_mode", "font_pair", "hero_layout", "hero_style", "hero_overlay", "button_style"]
 
 
-def buy_ticket(request, event_id):
+def preview_token(event):
+    return signing.dumps(event.pk, salt=PREVIEW_SALT)
+
+
+def _get_event(request, slug):
+    """Published events for everyone; drafts only with a preview token from the admin."""
+    event = get_object_or_404(Event, slug=slug)
+    if event.status == EventStatus.PUBLISHED:
+        return event
+    token = request.GET.get("preview") or request.session.get(f"preview_{event.pk}")
+    try:
+        if signing.loads(token, salt=PREVIEW_SALT, max_age=60 * 60 * 24 * 7) == event.pk:
+            request.session[f"preview_{event.pk}"] = token
+            return event
+    except (signing.BadSignature, TypeError):
+        pass
+    raise Http404
+
+
+def _apply_design_preview(request, event):
+    """Admin live preview: unsaved design values arrive in the query string (only with a valid token)."""
+    try:
+        if signing.loads(request.GET.get("preview", ""), salt=PREVIEW_SALT, max_age=60 * 60 * 24 * 7) != event.pk:
+            return False
+    except signing.BadSignature:
+        return False
+    for name in DESIGN_FIELDS:
+        if name in request.GET:
+            field = Event._meta.get_field(name)
+            try:
+                setattr(event, name, field.clean(field.to_python(request.GET[name]), event))
+            except ValidationError:
+                pass
+    return True
+
+
+def _page(request, template, event, **context):
+    translation.activate("nl")  # the events site is Dutch only (number formatting etc.)
+    return TemplateResponse(request, template, {"event": event, "is_preview": event.status != EventStatus.PUBLISHED, **context})
+
+
+def index(request):
+    translation.activate("nl")
+    published = Event.objects.filter(status=EventStatus.PUBLISHED)
+    upcoming = list(published.filter(end_date__gte=timezone.now()).order_by("start_date"))
+    if len(upcoming) == 1:
+        return redirect(upcoming[0])
+    past = published.filter(end_date__lt=timezone.now()).order_by("-start_date")[:6]
+    return TemplateResponse(request, "events/index.html", {"upcoming": upcoming, "past": past})
+
+
+def eventpage(request, slug):
+    event = _get_event(request, slug)
+    in_admin_preview = _apply_design_preview(request, event)
+    response = _page(request, "events/event.html", event, tickets=list(event.ticket_set.filter(disabled=False)),
+                     photos=event.photos.all(), faqs=event.faqs.all())
+    # The admin shows this page in an iframe on another domain.
+    response.xframe_options_exempt = in_admin_preview
+    return response
+
+
+def eventpage_by_id(request, id):
+    # Old links used the numeric id.
+    return redirect(get_object_or_404(Event, pk=id), permanent=True)
+
+
+# --- checkout -----------------------------------------------------------------
+
+class DetailsForm(forms.Form):
+    first_name = forms.CharField(label="Voornaam", max_length=50)
+    last_name = forms.CharField(label="Achternaam", max_length=50)
+    email = forms.EmailField(label="E-mailadres")
+    email_confirm = forms.EmailField(label="Bevestig e-mailadres")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("email") and data.get("email_confirm") and data["email"].lower() != data["email_confirm"].lower():
+            self.add_error("email_confirm", "De e-mailadressen komen niet overeen.")
+        return data
+
+
+def _checkout_page(request, template, event, step, **context):
+    return _page(request, f"events/checkout/{template}", event, steps=checkout.steps_context(step), **context)
+
+
+def checkout_tickets(request, slug):
+    event = _get_event(request, slug)
+    if not event.sales_open:
+        return redirect(event)
+
+    data = checkout.get_data(request, event)
+    tickets = list(checkout.available_tickets(event))
+    error = None
+
     if request.method == "POST":
+        quantities = {}
+        for ticket in tickets:
+            try:
+                qty = int(request.POST.get(f"ticket_{ticket.pk}") or 0)
+            except ValueError:
+                qty = 0
+            if qty > 0:
+                quantities[ticket.pk] = qty
+        try:
+            checkout.validate_selection(event, quantities)
+            data["quantities"] = {str(k): v for k, v in quantities.items()}
+            checkout.set_data(request, event, data)
+            return redirect("events:checkout_details", slug=slug)
+        except checkout.CheckoutError as exc:
+            error = str(exc)
 
-        # get form data
-        first_name = request.POST.get('ticket-form-first-name')
-        last_name = request.POST.get('ticket-form-name')
-        mail = request.POST.get('ticket-form-email')
-        
-        event = get_object_or_404(Event, pk=event_id)
-        possible_tickets = get_list_or_404(Ticket, event_id=event_id)
+    selected = {int(k): v for k, v in data.get("quantities", {}).items()}
+    if not selected and request.GET.get("ticket", "").isdigit():
+        selected = {int(request.GET["ticket"]): 1}  # "Kies dit ticket" on the event page
+    rows = [{"ticket": t, "qty": selected.get(t.pk, 0), "max": t.max_orderable} for t in tickets]
+    return _checkout_page(request, "tickets.html", event, 1, rows=rows, error=error)
 
-        if not event.enable_selling:
-            raise ValidationError(
-                _("Event is not selling tickets"),
-                code="invalid",
-                params={},
-            )
 
-        tickets = {}
-        for possible_ticket in possible_tickets:
-            amount_of_tickets = request.POST.get(f'ticket-form-number-{possible_ticket.pk}')
-            if amount_of_tickets != '':
-                tickets[possible_ticket] = int(amount_of_tickets)
+def checkout_details(request, slug):
+    event = _get_event(request, slug)
+    data = checkout.get_data(request, event)
+    if not checkout.get_quantities(data):
+        return redirect("events:checkout_tickets", slug=slug)
 
-        # validation
-        for key, value in tickets.items():
-            if value < 1:
-                raise ValidationError(
-                    _("Invalid tickets: %(value)s"),
-                    code="invalid",
-                    params={"value": value},
-                )
-
-        if not helpers.emailIsValid(mail):
-            raise ValidationError(
-                _("Invalid email: %(mail)s"),
-                code="invalid",
-                params={"mail": mail},
-            )
-
-        total_cost = sum([amount*ticket.price.amount for ticket, amount in tickets.items()])
-
-        # create the corresponding objects
-        # payment object
-        payment = Payment.objects.create(
-            first_name=first_name,
-            last_name=last_name,
-            mail=mail,
-            amount=Decimal(total_cost)
-        )
-        
-        # every ticket needs its own participant object
-        for ticket, amount in tickets.items():
-            for i in range(amount):
-                p = Participant.objects.create(
-                    first_name = first_name,
-                    last_name = last_name,
-                    mail = mail,
-                    payment_id = payment.pk,
-                    attended = False,
-                    ticket_id = ticket.pk
-                )
-
-                p.save()
-        payment.save()
-
-        # create the mollie payment
-        mollie_payment = MollieClient().create_mollie_payment(
-            amount=Decimal(total_cost),
-            description=event.title,
-            payment_id=payment.pk
-        )
-
-        payment.mollie_id = mollie_payment.id
-        payment.save()
-
-        # go to the payment page
-        return redirect(mollie_payment.checkout_url) 
-
+    if request.method == "POST":
+        form = DetailsForm(request.POST)
+        if form.is_valid():
+            data.update({k: form.cleaned_data[k] for k in ("first_name", "last_name", "email")})
+            checkout.set_data(request, event, data)
+            return redirect("events:checkout_overview", slug=slug)
     else:
-        return HttpResponseRedirect(f"/events/{event_id}/")
+        initial = {k: data.get(k, "") for k in ("first_name", "last_name", "email")}
+        form = DetailsForm(initial={**initial, "email_confirm": initial["email"]})
+    return _checkout_page(request, "details.html", event, 2, form=form)
 
 
-def payment_success(request, payment_id):
-    event = Event.objects.latest()
-    return TemplateResponse(request, "paymentcallback.html", {"title": "Betaling geslaagd!", "description": "Check uw email (ook postvak ongewenst!) voor de tickets. Dit kan tot 10 minuten duren.", "event_id": event.id})
+def checkout_overview(request, slug):
+    event = _get_event(request, slug)
+    data = checkout.get_data(request, event)
+    quantities = checkout.get_quantities(data)
+    if not quantities:
+        return redirect("events:checkout_tickets", slug=slug)
+    if not data.get("email"):
+        return redirect("events:checkout_details", slug=slug)
+
+    error = None
+    if request.method == "POST":
+        code = request.POST.get("discount_code", "").strip()
+        try:
+            checkout.validate_discount(code, event, quantities)
+            data["discount_code"] = code
+            checkout.set_data(request, event, data)
+            if "apply_discount" in request.POST:
+                return redirect("events:checkout_overview", slug=slug)
+            payment, url = checkout.finalize(request, event, data)
+            request.session[checkout.pending_key(event)] = payment.pk
+            checkout.clear_data(request, event)
+            return redirect(url)
+        except checkout.CheckoutError as exc:
+            error = str(exc)
+            data.pop("discount_code", None)
+            checkout.set_data(request, event, data)
+
+    try:
+        discount, discount_amount = checkout.validate_discount(data.get("discount_code"), event, quantities)
+    except checkout.CheckoutError:
+        discount, discount_amount = None, 0
+        data.pop("discount_code", None)
+        checkout.set_data(request, event, data)
+    rows, subtotal, total = checkout.price_breakdown(event, quantities, discount, discount_amount)
+    return _checkout_page(request, "overview.html", event, 3, rows=rows, subtotal=subtotal, total=total,
+                          discount=discount, data=data, error=error)
+
+
+def checkout_success(request, slug):
+    event = _get_event(request, slug)
+    payment = Payment.objects.filter(pk=request.session.get(checkout.pending_key(event))).first()
+
+    if payment and payment.mollie_id and payment.status == PaymentStatus.OPEN:
+        # The webhook may be slower than the buyer's browser.
+        try:
+            status = MollieClient().client.payments.get(payment.mollie_id).status.lower()
+            if status in dict(PaymentStatus.CHOICES):
+                payment.status = status
+                payment.save()
+        except Exception:
+            logger.exception("Could not refresh Mollie payment %s", payment.mollie_id)
+
+    status = payment.status if payment else PaymentStatus.PAID
+    return _page(request, "events/checkout/success.html", event, payment=payment, status=status)
+
+
+def legacy_payment_success(request, payment_id):
+    payment = get_object_or_404(Payment, pk=payment_id)
+    if payment.event:
+        request.session[checkout.pending_key(payment.event)] = payment.pk
+        return redirect("events:checkout_success", slug=payment.event.slug)
+    return redirect("events:index")
 
 
 @csrf_exempt
-def set_attendance(request):
-
-    if request.method == 'POST':
-
-        # get data from request
-        data = json.loads(request.body)
-        participant_id = data.get('participant_id')
-        seed = data.get('seed')
-
-        # validation
-        if participant_id is None or seed is None:
-            return JsonResponse({'success': False, 'message': _("QR code not recognised!")}, status=400)
-        
-        participant = get_object_or_404(Participant, pk=participant_id)
-
-        # participant hasnt paid
-        if participant.payment.status != PaymentStatus.PAID:
-            return JsonResponse({'success': False, 'message': _("Fraud Detected!")}, status=400)
-
-        # check if seed is correct
-        if seed != participant.random_seed:
-            return JsonResponse({'success': False, 'message': _("Fraud Detected!")}, status=400)
-        
-        # validation
-        if participant.attended:
-            return JsonResponse({'success': False, 'message': _("Participant already attended!")}, status=400)
-        
-
-        participant.attended = True
-        participant.save()
-
-        return JsonResponse({'success': True, 'message': str(participant.ticket)})
-    
-    return JsonResponse({'success': False, 'message': _("unknown request.")}, status=400)
-
-def redirect_to_latest_event(request):
-    event = Event.objects.latest()
-    return redirect(f"/events/{event.id}/")
-
-@staff_member_required
-def scanner(request):
-    return TemplateResponse(request, "scanner.html")
+@require_POST
+def mollie_webhook(request):
+    mollie_id = request.POST.get("id")
+    if not mollie_id:
+        return HttpResponse(status=400)
+    payment = Payment.objects.filter(mollie_id=mollie_id).first()
+    if payment is None:
+        return HttpResponseNotFound()
+    try:
+        status = MollieClient().client.payments.get(mollie_id).status.lower()
+    except Exception:
+        logger.exception("Webhook could not fetch Mollie payment %s", mollie_id)
+        return HttpResponse(status=500)
+    if status in dict(PaymentStatus.CHOICES) and status != payment.status:
+        payment.status = status
+        payment.save()
+    return HttpResponse(status=200)
 
 
 def beleid(request):
     return TemplateResponse(request, "beleid.html")
 
-@csrf_exempt
-def mollie_webhook(request):
-    if request.method != 'POST':
-        return HttpResponseNotFound("Invalid request method")
-
-    try:
-        mollie_payment_id = request.POST.get('id')
-        if not mollie_payment_id:
-            print("Missing 'id' in POST")
-            return HttpResponse(status=400)
-        
-        print(f"Received Mollie payment ID: {mollie_payment_id}")
-
-        mollie_payment = MollieClient().client.payments.get(mollie_payment_id)
-        print(f"Mollie payment details: {mollie_payment}")
-
-        payment = get_object_or_404(Payment, mollie_id=mollie_payment_id)
-
-        payment.status = mollie_payment.status.lower()
-        payment.save()
-
-        return HttpResponse(status=200)
-
-    except Payment.DoesNotExist:
-        print("Payment not found:", mollie_payment_id)
-        return HttpResponse(status=404)
-
-    except Exception as e:
-        print("Webhook error:", e)
-        return HttpResponse(status=500)
-
 
 def redirect_to_care(request):
-    return redirect('https://care-india.be/admin/')
+    return redirect("https://care-india.be/admin/")

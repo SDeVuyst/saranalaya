@@ -1,0 +1,107 @@
+<!doctype html>
+{% load static %}
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.classList.add("js")</script>
+  <title>{% block title %}{% if event %}{{ event.title }} | {% endif %}Saranalaya Evenementen{% endblock %}</title>
+  <link rel="icon" type="image/x-icon" href="{% static 'events/images/favicon.ico' %}">
+  {% if is_preview %}<meta name="robots" content="noindex">{% endif %}
+  {% block meta %}{% endblock %}
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="{% if event %}{{ event.fonts.url }}{% else %}https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap{% endif %}" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'events/css/event.css' %}">
+  <link rel="stylesheet" href="{% static 'events/css/themes/' %}{{ event.theme|default:'festival' }}.css">
+  {% if event %}
+  <style>
+    :root {
+      --primary: {{ event.color_primary }};
+      --accent: {{ event.color_accent }};
+      --on-primary: {{ event.on_primary }};
+      --font-heading: '{{ event.fonts.heading }}', serif;
+      --font-body: '{{ event.fonts.body }}', sans-serif;
+      --overlay: {{ event.hero_overlay }};
+    }
+  </style>
+  {% endif %}
+
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-7PCZTQYFNE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-7PCZTQYFNE');
+  </script>
+</head>
+
+<body class="theme-{{ event.theme|default:'festival' }} mode-{{ event.color_mode|default:'dark' }} hero-{{ event.hero_style|default:'image' }} layout-{{ event.hero_layout|default:'cover' }} btn-{{ event.button_style|default:'pill' }} {% block body_class %}{% endblock %}">
+  {% if is_preview %}<div class="preview-bar">Voorbeeld: deze pagina is nog niet gepubliceerd.</div>{% endif %}
+
+  <nav class="site-nav" id="nav">
+    <div class="container site-nav__inner">
+      <a class="site-nav__brand" href="{% if event %}{{ event.get_absolute_url }}{% else %}{% url 'events:index' %}{% endif %}">
+        <img src="{% static 'events/images/logo.png' %}" alt="Saranalaya">
+      </a>
+      {% block nav %}{% endblock %}
+    </div>
+  </nav>
+
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__grid">
+      <div>
+        <p>© {% now "Y" %} C.A.R.E India</p>
+        <p>Torhoutsesteenweg 441, 8210 Zedelgem, België</p>
+        <p>Alle transacties gebeuren in euro (€)</p>
+      </div>
+      <div>
+        <p><a href="mailto:care.saranalaya@gmail.com">care.saranalaya@gmail.com</a></p>
+        <p><a href="tel:+32497282972">+32 497 28 29 72</a></p>
+        <p><a href="https://www.facebook.com/groups/366106623433788/" target="_blank" rel="noopener">Facebook</a> · <a href="https://care-india.be/" target="_blank" rel="noopener">Website</a></p>
+      </div>
+      <div>
+        <p><a href="{% url 'events:beleid' %}#verzend">Verzend- en retourbeleid</a></p>
+        <p><a href="{% url 'events:beleid' %}#privacy">Privacybeleid</a></p>
+        <p><a href="{% url 'events:beleid' %}#betalingsvoorwaarden">Betalingsvoorwaarden</a></p>
+      </div>
+    </div>
+    <div class="container site-footer__credit">Gemaakt door <a href="https://github.com/SDeVuyst" target="_blank" rel="noopener">Silas De Vuyst</a></div>
+  </footer>
+
+  <script>
+    // Solid nav once the page is scrolled.
+    const nav = document.getElementById("nav");
+    const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 40);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // Reveal blocks as they scroll into view; siblings come in one after another.
+    const revealSelector = ".section__head, .about__text, .about__media, .ticket-card, .gallery__item, .faq__item, .location__text, .location__map, .event-card";
+    if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const io = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        }
+      }, { rootMargin: "0px 0px -6% 0px" });
+      document.querySelectorAll(revealSelector).forEach((el) => {
+        const siblings = [...el.parentElement.children].filter((c) => c.matches(revealSelector));
+        el.style.setProperty("--i", Math.min(siblings.indexOf(el), 5));
+        el.classList.add("reveal");
+        // Drop the reveal styles afterwards so hover effects use their own timing.
+        el.addEventListener("transitionend", (e) => {
+          if (e.propertyName === "opacity" && el.classList.contains("is-in")) el.classList.remove("reveal", "is-in");
+        });
+        io.observe(el);
+      });
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

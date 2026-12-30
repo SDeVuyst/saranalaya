@@ -1,0 +1,14 @@
+/* Festival: dark, full-screen video, bold warm colours. */
+.layout-cover .site-nav:not(.is-scrolled) { color: #fff; }
+.theme-festival.layout-cover .hero__inner { text-align: center; justify-items: center; }
+.theme-festival.layout-cover .hero__subtitle { margin-inline: auto; }
+.theme-festival.layout-cover .hero__meta, .theme-festival.layout-cover .hero__actions { justify-content: center; }
+.theme-festival .hero::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 6px; z-index: 1;
+  background: linear-gradient(90deg, var(--primary) 0 50%, var(--accent) 50%);
+  transform-origin: left; animation: ev-grow 1.2s var(--ease) .4s both;
+}
+.theme-festival .hero__aside { border-bottom: 6px solid var(--accent); }
+.theme-festival .section__eyebrow { color: var(--accent); }
+.theme-festival .ticket-card { border-top: 4px solid var(--primary); }
+.theme-festival .ticket-card:nth-child(3n+2) { border-top-color: var(--accent); }

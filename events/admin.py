@@ -1,163 +1,489 @@
+import csv
+import json
+from datetime import timedelta
+from decimal import Decimal
 from io import BytesIO
 
+from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
-from django.http import HttpResponse, HttpResponseRedirect
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
-from django.urls import reverse
-from django.utils.translation import gettext as _
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 from simple_history.admin import SimpleHistoryAdmin
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.contrib.filters.admin import RelatedDropdownFilter
-from unfold.contrib.inlines.admin import StackedInline
 from unfold.decorators import action, display
+from unfold.widgets import UnfoldAdminColorInputWidget
 
 from admin_app.sites import saranalaya_admin_site
 
-from .models import *
+from . import attendance, themes
+from .models import (DiscountCode, DiscountType, Event, EventFAQ, EventPhoto, EventStatus, Participant, Payment,
+                     PaymentStatus, Ticket)
+from .views import preview_token
+
+PAYMENT_LABELS = {
+    PaymentStatus.PAID: "success",
+    PaymentStatus.OPEN: "warning",
+    PaymentStatus.CANCELED: "danger",
+    PaymentStatus.EXPIRED: "danger",
+    PaymentStatus.FAILED: "danger",
+}
+
+
+def site_url(event, preview=False):
+    url = f"{settings.EVENTS_SITE_URL}{event.get_absolute_url()}"
+    return f"{url}?preview={preview_token(event)}" if preview else url
+
+
+# WIDGETS #
+class ThemePickerWidget(forms.RadioSelect):
+    template_name = "events/admin/theme_picker.html"
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["themes"] = [
+            {"key": key, "checked": key == (value or themes.DEFAULT_THEME), **t, **t["defaults"],
+             "heading_font": themes.FONT_PAIRS[t["defaults"]["font_pair"]][1]}
+            for key, t in themes.THEMES.items()
+        ]
+        context["defaults_json"] = json.dumps({k: t["defaults"] for k, t in themes.THEMES.items()})
+        context["fonts_url"] = "https://fonts.googleapis.com/css2?" + "&".join(
+            f"family={f[1].replace(' ', '+')}:wght@700" for f in themes.FONT_PAIRS.values()) + "&display=swap"
+        return context
+
+
+class EventAdminForm(forms.ModelForm):
+    class Meta:
+        model = Event
+        fields = "__all__"
+        widgets = {
+            "theme": ThemePickerWidget,
+            "color_primary": UnfoldAdminColorInputWidget,
+            "color_accent": UnfoldAdminColorInputWidget,
+        }
+
+    def clean(self):
+        data = super().clean()
+        if data.get("start_date") and data.get("end_date") and data["end_date"] < data["start_date"]:
+            self.add_error("end_date", _("The end date must be after the start date."))
+        return data
 
 
 # INLINES #
 class TicketInline(StackedInline):
     model = Ticket
-    verbose_name = _("Event Ticket")
-    verbose_name_plural = _("Event Tickets")
+    extra = 0
+    tab = True
+    verbose_name = _("Ticket")
+    verbose_name_plural = _("Tickets")
+    fields = (("title", "subtitle"), ("price", "icon"), ("max_participants", "max_per_order"), "benefits", "description",
+              ("access_start", "access_end"), ("order", "disabled"))
+    ordering_field = "order"
+    hide_ordering_field = True
 
 
-# FILTERS #
+class PhotoInline(TabularInline):
+    model = EventPhoto
+    extra = 0
+    tab = True
+    fields = ("image", "caption", "order")
+    ordering_field = "order"
+    hide_ordering_field = True
 
 
-# MODELS #
+class FAQInline(StackedInline):
+    model = EventFAQ
+    extra = 0
+    tab = True
+    fields = ("question", "answer", "order")
+    ordering_field = "order"
+    hide_ordering_field = True
+
+
+class PaymentParticipantInline(TabularInline):
+    model = Participant
+    extra = 0
+    can_delete = False
+    fields = ("first_name", "last_name", "ticket", "attended")
+    readonly_fields = ("ticket",)
+    show_change_link = True
+
+
+# EVENTS #
 @admin.register(Event, site=saranalaya_admin_site)
 class EventAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ('title', 'participants_count', 'remaining_tickets', 'is_sold_out')
-    ordering = ('id',)
-    exclude = ('tickets',)
+    form = EventAdminForm
+    list_display = ("display_header", "display_status", "display_sales", "display_revenue", "display_checkins")
+    list_filter = ("status",)
+    search_fields = ("title", "subtitle", "location_short")
+    prepopulated_fields = {"slug": ("title",)}
+    readonly_fields = ("live_preview",)
+    inlines = [TicketInline, PhotoInline, FAQInline]
+    change_form_before_template = "events/admin/event_summary.html"
+    warn_unsaved_form = True
 
-    search_fields = ('title', 'description', 'start_date', 'end_date', 'location',)
-
-    inlines = [
-        TicketInline
-    ]
-
-    @display(
-        description=_("Sold out"),
-        label={
-            True: "danger",
-            False: "success"
-        }
-    )
-    def is_sold_out(self, obj):
-        label = _("Sold out!") if obj.is_sold_out else _("Available")
-        return obj.is_sold_out, label
-
-
-
-@admin.register(Participant, site=saranalaya_admin_site)
-class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ['first_name', 'last_name', 'payment_status', 'attendance']
-    ordering = ('id',)
-
-    @display(
-        description=_('Payment Status'), 
-        label={
-            PaymentStatus.PAID: "success",
-            PaymentStatus.OPEN: "warning",
-            PaymentStatus.CANCELED: "danger",
-            PaymentStatus.EXPIRED: "danger",
-            PaymentStatus.FAILED: "danger",
-        },
-        header=True,
-    )
-    def payment_status(self, obj):
-        return obj.payment.status
-    
-    @display(
-        description=_("Attended"),
-        label={
-            True: "success",
-            False: "danger"
-        }
-    )
-    def attendance(self, obj):
-        label = _("Yes") if obj.attended else _("No")
-        return obj.attended, label
-    
-
-    search_fields = ('first_name', 'last_name', 'mail')
-    list_filter = (
-        ('attended', admin.BooleanFieldListFilter),
-        ('ticket', RelatedDropdownFilter),
+    fieldsets = (
+        (_("General"), {"classes": ["tab"], "fields": (
+            ("title", "status"), ("subtitle", "slug"), ("start_date", "end_date"),
+            "location_short", "location_long", "google_maps_embed_url")}),
+        (_("Sales"), {"classes": ["tab"], "fields": (
+            "enable_selling", ("sales_start", "sales_end"), "max_participants")}),
+        (_("Content"), {"classes": ["tab"], "fields": (
+            "description", "email_text", ("image", "hero_video"),
+            ("show_about", "show_tickets", "show_location", "show_gallery", "show_faq"))}),
+        (_("Design"), {"classes": ["tab"], "fields": (
+            "theme", ("color_primary", "color_accent", "color_mode"), ("font_pair", "button_style"),
+            ("hero_layout", "hero_style", "hero_overlay"), "live_preview")}),
     )
 
-    list_filter_submit = True
-    actions_detail = ["generate_tickets", "generate_ticket", "generate_qr_code", "send_confirmation_email"]
+    class Media:
+        js = ("events/admin/event_design.js",)
+        css = {"all": ("events/admin/admin.css",)}
 
-    @action(description=_("Generate QR-code"))
-    def generate_qr_code(modeladmin, request, object_id: int):
-
-        participant = get_object_or_404(Participant, pk=object_id)
-
-        img = participant.generate_qr_code()
-        buffer = BytesIO()
-        img.save(buffer, format='PNG')
-        buffer.seek(0)
-
-        response = HttpResponse(buffer, content_type='image/png')
-        response['Content-Disposition'] = f'attachment; filename=ticket_{object_id}_qr.png'
-        return response
-    
-    @action(description=_("Generate All Tickets"))
-    def generate_tickets(modeladmin, request, object_id: int):
-        participant = get_object_or_404(Participant, pk=object_id)
-        payment = get_object_or_404(Payment, pk=participant.payment.id)
-
-        return payment.generate_ticket()
-    
-    @action(description=_("Generate Ticket"))
-    def generate_ticket(modeladmin, request, object_id: int):
-        participant = get_object_or_404(Participant, pk=object_id)
-
-        return participant.generate_ticket()
-
-    @action(description=_("Send Confirmation Email"))
-    def send_confirmation_email(modeladmin, request, object_id: int):
-        participant = get_object_or_404(Participant, pk=object_id)
-        payment = get_object_or_404(Payment, pk=participant.payment.id)
-
-        payment.send_mail()
-
-        messages.success(request, f"Confirmation email sent to {participant.mail}.")
-
-        return HttpResponseRedirect(
-            reverse("admin:events_participant_change", args=[participant.pk])
+    def get_queryset(self, request):
+        sold = Q(ticket__participant__payment__status=PaymentStatus.PAID) | Q(ticket__participant__payment__isnull=True,
+                                                                             ticket__participant__isnull=False)
+        return super().get_queryset(request).annotate(
+            sold=Count("ticket__participant", filter=sold, distinct=True),
+            checked_in=Count("ticket__participant", filter=Q(ticket__participant__attended=True), distinct=True),
         )
 
+    @display(description=_("Event"), header=True, ordering="start_date")
+    def display_header(self, obj):
+        return obj.title, timezone.localtime(obj.start_date).strftime("%d/%m/%Y %H:%M") + f" · {obj.location_short}"
 
+    @display(description=_("Status"), label={"published": "success", "draft": "warning", "past": "info"})
+    def display_status(self, obj):
+        if obj.status == EventStatus.PUBLISHED and obj.end_date < timezone.now():
+            return "past", _("Finished")
+        return obj.status, obj.get_status_display()
+
+    @display(description=_("Sold"))
+    def display_sales(self, obj):
+        pct = min(round(100 * obj.sold / obj.max_participants), 100) if obj.max_participants else 0
+        return format_html(
+            '<div class="w-40"><div class="flex justify-between text-xs mb-1"><span>{} / {}</span><span>{}%</span></div>'
+            '<div class="ev-progress"><div style="width:{}%"></div></div></div>',
+            obj.sold, obj.max_participants, pct, pct)
+
+    @display(description=_("Revenue"))
+    def display_revenue(self, obj):
+        total = Payment.objects.filter(event=obj, status=PaymentStatus.PAID).aggregate(s=Sum("amount"))["s"] or 0
+        return f"€ {total:,.2f}"
+
+    @display(description=_("Checked in"))
+    def display_checkins(self, obj):
+        return f"{obj.checked_in} / {obj.sold}"
+
+    @display(description=_("Live preview"))
+    def live_preview(self, obj):
+        if not obj or not obj.pk:
+            return _("Save the event once to see a live preview here.")
+        return format_html(
+            '<div class="w-full"><p class="text-sm mb-2 text-base-500">{}</p>'
+            '<iframe id="event-live-preview" data-src="{}" src="{}" class="w-full rounded border dark:border-base-700" '
+            'style="height:720px;background:#fff"></iframe></div>',
+            _("Changes to the design are shown here right away. They are only saved when you press Save."),
+            site_url(obj, preview=True), site_url(obj, preview=True))
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        event = form.instance
+        if event.is_published and not event.ticket_set.filter(disabled=False).exists():
+            messages.warning(request, _("This event is published but has no tickets for sale."))
+
+    # summary above the form
+    def render_change_form(self, request, context, *args, obj=None, **kwargs):
+        if obj:
+            context.update(event_summary(obj))
+            context["preview_url"] = site_url(obj, preview=True)
+            context["public_url"] = site_url(obj)
+            context["stats_url"] = reverse("admin:events_event_stats", args=[obj.pk])
+        return super().render_change_form(request, context, *args, obj=obj, **kwargs)
+
+    def get_urls(self):
+        view = self.admin_site.admin_view
+        return [
+            path("<int:object_id>/stats/", view(self.stats_view), name="events_event_stats"),
+            path("scanner/", view(self.scanner_view), name="events_event_scanner"),
+            path("scanner/check-in/", view(require_POST(self.check_in_view)), name="events_event_check_in"),
+        ] + super().get_urls()
+
+    def stats_view(self, request, object_id):
+        event = get_object_or_404(Event, pk=object_id)
+        summary = event_summary(event)
+        paid = Payment.objects.filter(event=event, status=PaymentStatus.PAID)
+
+        per_day = {row["day"]: row["n"] for row in Participant.objects.filter(ticket__event=event, payment__status=PaymentStatus.PAID)
+                   .annotate(day=TruncDate("payment__created_at")).values("day").annotate(n=Count("id"))}
+        if per_day:
+            start, end = min(per_day), max(max(per_day), min(timezone.localdate(), event.start_date.date()))
+            days = [start + timedelta(days=i) for i in range((end - start).days + 1)][-60:]
+        else:
+            days = []
+        chart = json.dumps({
+            "labels": [d.strftime("%d/%m") for d in days],
+            "datasets": [{"label": str(_("Tickets sold")), "data": [per_day.get(d, 0) for d in days],
+                          "backgroundColor": "#9333ea"}],
+        })
+
+        discounts = (paid.exclude(discount_code=None).values("discount_code__code")
+                     .annotate(n=Count("id"), total=Sum("discount_amount")).order_by("-n"))
+        recent = list(Payment.objects.filter(event=event).order_by("-pk")[:10])
+        for p in recent:
+            p.label_type = PAYMENT_LABELS.get(p.status, "info")
+        context = {
+            **self.admin_site.each_context(request),
+            **summary,
+            "title": _("Statistics: %(event)s") % {"event": event.title},
+            "event": event,
+            "opts": self.model._meta,
+            "chart": chart,
+            "discounts": discounts,
+            "recent_payments": recent,
+            "participants_url": reverse("admin:events_participant_changelist") + f"?ticket__event__id__exact={event.pk}",
+            "change_url": reverse("admin:events_event_change", args=[event.pk]),
+        }
+        return TemplateResponse(request, "events/admin/event_stats.html", context)
+
+    def scanner_view(self, request):
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Ticket scanner"),
+            "opts": self.model._meta,
+            "events": Event.objects.filter(end_date__gte=timezone.now() - timedelta(days=2)).order_by("start_date"),
+        }
+        return TemplateResponse(request, "events/admin/scanner.html", context)
+
+    def check_in_view(self, request):
+        data = json.loads(request.body or "{}")
+        try:
+            return JsonResponse(attendance.check_in(data.get("qr", ""), data.get("event_id") or None))
+        except attendance.AttendanceError as exc:
+            return JsonResponse({"success": False, "message": exc.message, "admin_url": exc.admin_url}, status=exc.status)
+
+
+def event_summary(event):
+    participants = Participant.objects.filter(ticket__event=event)
+    sold = participants.filter(Q(payment__status=PaymentStatus.PAID) | Q(payment__isnull=True)).count()
+    pending = participants.filter(payment__status=PaymentStatus.OPEN).count()
+    checked_in = participants.filter(attended=True).count()
+    revenue = Payment.objects.filter(event=event, status=PaymentStatus.PAID).aggregate(s=Sum("amount"))["s"] or Decimal("0")
+    tickets = []
+    for t in event.ticket_set.all():
+        t_sold = participants.filter(Q(payment__status=PaymentStatus.PAID) | Q(payment__isnull=True), ticket=t).count()
+        tickets.append({"ticket": t, "sold": t_sold, "pct": min(round(100 * t_sold / t.max_participants), 100) if t.max_participants else 0})
+    return {
+        "summary": {
+            "sold": sold, "pending": pending, "checked_in": checked_in, "revenue": revenue,
+            "max": event.max_participants, "remaining": event.remaining_tickets,
+            "pct": min(round(100 * sold / event.max_participants), 100) if event.max_participants else 0,
+            "sales_open": event.sales_open,
+        },
+        "ticket_stats": tickets,
+    }
+
+
+# PARTICIPANTS #
+@admin.register(Participant, site=saranalaya_admin_site)
+class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
+    list_display = ["display_header", "display_event", "ticket", "payment_status", "attendance"]
+    list_select_related = ("ticket__event", "payment")
+    ordering = ("-id",)
+    search_fields = ("first_name", "last_name", "mail", "payment__mollie_id")
+    list_filter = (
+        ("ticket__event", RelatedDropdownFilter),
+        ("ticket", RelatedDropdownFilter),
+        "payment__status",
+        "attended",
+    )
+    list_filter_submit = True
+    actions = ["export_csv", "mark_attended", "mark_not_attended"]
+    actions_detail = ["generate_ticket", "generate_tickets", "generate_qr_code", "send_confirmation_email"]
+    readonly_fields = ("random_seed",)
+
+    @display(description=_("Participant"), header=True, ordering="last_name")
+    def display_header(self, obj):
+        return f"{obj.first_name} {obj.last_name}", obj.mail
+
+    @display(description=_("Event"), ordering="ticket__event__start_date")
+    def display_event(self, obj):
+        return obj.ticket.event
+
+    @display(description=_("Payment Status"), label=PAYMENT_LABELS | {"manual": "info"})
+    def payment_status(self, obj):
+        if obj.payment is None:
+            return "manual", _("Manual")
+        return obj.payment.status, obj.payment.get_status_display()
+
+    @display(description=_("Attended"), label={True: "success", False: "danger"})
+    def attendance(self, obj):
+        return obj.attended, _("Yes") if obj.attended else _("No")
+
+    @action(description=_("Export to CSV"), icon="download")
+    def export_csv(self, request, queryset):
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="deelnemers.csv"'
+        response.write("﻿")  # Excel needs the BOM for UTF-8
+        writer = csv.writer(response, delimiter=";")
+        writer.writerow(["Voornaam", "Achternaam", "E-mail", "Evenement", "Ticket", "Betaling", "Aanwezig"])
+        for p in queryset.select_related("ticket__event", "payment"):
+            writer.writerow([p.first_name, p.last_name, p.mail, p.ticket.event, p.ticket,
+                             p.payment.get_status_display() if p.payment else "Manueel", "ja" if p.attended else "nee"])
+        return response
+
+    @action(description=_("Mark as attended"), icon="how_to_reg")
+    def mark_attended(self, request, queryset):
+        messages.success(request, _("%(n)s participants marked as attended.") % {"n": queryset.update(attended=True)})
+
+    @action(description=_("Mark as not attended"), icon="person_remove")
+    def mark_not_attended(self, request, queryset):
+        messages.success(request, _("%(n)s participants marked as not attended.") % {"n": queryset.update(attended=False)})
+
+    @action(description=_("Generate QR-code"), icon="qr_code")
+    def generate_qr_code(self, request, object_id: int):
+        participant = get_object_or_404(Participant, pk=object_id)
+        buffer = BytesIO()
+        participant.generate_qr_code().save(buffer, format="PNG")
+        response = HttpResponse(buffer.getvalue(), content_type="image/png")
+        response["Content-Disposition"] = f"attachment; filename=ticket_{object_id}_qr.png"
+        return response
+
+    @action(description=_("Generate All Tickets"), icon="picture_as_pdf")
+    def generate_tickets(self, request, object_id: int):
+        participant = get_object_or_404(Participant, pk=object_id)
+        if participant.payment is None:
+            return participant.generate_ticket()
+        return participant.payment.generate_ticket()
+
+    @action(description=_("Generate Ticket"), icon="confirmation_number")
+    def generate_ticket(self, request, object_id: int):
+        return get_object_or_404(Participant, pk=object_id).generate_ticket()
+
+    @action(description=_("Send Confirmation Email"), icon="forward_to_inbox")
+    def send_confirmation_email(self, request, object_id: int):
+        participant = get_object_or_404(Participant, pk=object_id)
+        if participant.payment is None:
+            messages.error(request, _("This participant has no payment; download the ticket instead."))
+        else:
+            participant.payment.send_mail()
+            messages.success(request, _("Confirmation email sent to %(mail)s.") % {"mail": participant.mail})
+        return HttpResponseRedirect(reverse("admin:events_participant_change", args=[participant.pk]))
+
+
+# PAYMENTS #
 @admin.register(Payment, site=saranalaya_admin_site)
 class PaymentAdmin(SimpleHistoryAdmin, ModelAdmin):
-    actions_detail = ["generate_ticket",]
+    list_display = ("display_header", "event", "amount", "display_discount", "payment_status", "created_at")
+    list_select_related = ("event", "discount_code")
+    list_filter = ("status", ("event", RelatedDropdownFilter))
+    list_filter_submit = True
+    search_fields = ("first_name", "last_name", "mail", "mollie_id")
+    readonly_fields = ("mollie_id", "subtotal", "discount_amount", "discount_code", "created_at")
+    inlines = [PaymentParticipantInline]
+    actions = ["resend_emails"]
+    actions_detail = ["generate_ticket", "resend_email"]
 
-    @action(description=_("Generate Ticket"))
-    def generate_ticket(modeladmin, request, object_id: int):
-        p = get_object_or_404(Payment, pk=object_id)
+    @display(description=_("Buyer"), header=True)
+    def display_header(self, obj):
+        return f"#{obj.pk} {obj.first_name or ''} {obj.last_name or ''}", obj.mail or ""
 
-        return p.generate_ticket()
+    @display(description=_("Discount"))
+    def display_discount(self, obj):
+        return f"− € {obj.discount_amount} ({obj.discount_code})" if obj.discount_code_id else "—"
+
+    @display(description=_("Status"), label=PAYMENT_LABELS)
+    def payment_status(self, obj):
+        return obj.status, obj.get_status_display()
+
+    @action(description=_("Generate Ticket"), icon="picture_as_pdf")
+    def generate_ticket(self, request, object_id: int):
+        return get_object_or_404(Payment, pk=object_id).generate_ticket()
+
+    @action(description=_("Resend tickets"), icon="forward_to_inbox")
+    def resend_email(self, request, object_id: int):
+        payment = get_object_or_404(Payment, pk=object_id)
+        if payment.status != PaymentStatus.PAID:
+            messages.error(request, _("Only paid orders can receive tickets."))
+        else:
+            payment.send_mail()
+            messages.success(request, _("Tickets sent to %(mail)s.") % {"mail": payment.mail})
+        return HttpResponseRedirect(reverse("admin:events_payment_change", args=[payment.pk]))
+
+    @action(description=_("Resend tickets"), icon="forward_to_inbox")
+    def resend_emails(self, request, queryset):
+        sent = 0
+        for payment in queryset.filter(status=PaymentStatus.PAID):
+            payment.send_mail()
+            sent += 1
+        messages.success(request, _("Tickets resent for %(n)s paid orders.") % {"n": sent})
 
 
+# TICKETS #
 @admin.register(Ticket, site=saranalaya_admin_site)
 class TicketAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ('title', 'price', 'participants_count', 'remaining_tickets', 'is_sold_out')
-    ordering = ("id",)
+    list_display = ("display_header", "event", "price", "participants_count", "remaining_tickets", "is_sold_out")
+    list_select_related = ("event",)
+    list_filter = (("event", RelatedDropdownFilter), "disabled")
+    list_filter_submit = True
+    ordering = ("-event__start_date", "order")
+    search_fields = ("title", "description", "event__title")
 
-    search_fields = ('title', 'description')
+    @display(description=_("Ticket"), header=True)
+    def display_header(self, obj):
+        return obj.title, obj.subtitle
 
-    @display(
-        description=_("Sold out"),
-        label={
-            True: "danger",
-            False: "success"
-        }
-    )
+    @display(description=_("Sold out"), label={True: "danger", False: "success"})
     def is_sold_out(self, obj):
-        label = _("Sold out!") if obj.is_sold_out else _("Available")
-        return obj.is_sold_out, label
+        return obj.is_sold_out, _("Sold out!") if obj.is_sold_out else _("Available")
+
+
+# DISCOUNT CODES #
+@admin.register(DiscountCode, site=saranalaya_admin_site)
+class DiscountCodeAdmin(SimpleHistoryAdmin, ModelAdmin):
+    list_display = ("code", "display_value", "display_usage", "valid_until", "display_active")
+    list_filter = ("active", "discount_type")
+    search_fields = ("code",)
+    filter_horizontal = ("events", "tickets")
+    readonly_fields = ("times_used",)
+
+    class Media:
+        css = {"all": ("events/admin/admin.css",)}
+    fieldsets = (
+        (None, {"fields": ("code", ("discount_type", "amount"), "active")}),
+        (_("Limits"), {"fields": (("valid_from", "valid_until"), ("max_uses", "times_used"), "min_order_amount")}),
+        (_("Applies to"), {"fields": ("events", "tickets")}),
+    )
+
+    @display(description=_("Discount"))
+    def display_value(self, obj):
+        return f"{obj.amount:g}%" if obj.discount_type == DiscountType.PERCENT else f"€ {obj.amount}"
+
+    @display(description=_("Used"))
+    def display_usage(self, obj):
+        return f"{obj.times_used} / {obj.max_uses}" if obj.max_uses is not None else obj.times_used
+
+    @display(description=_("Status"), label={True: "success", False: "danger"})
+    def display_active(self, obj):
+        valid = obj.is_valid_now()
+        return valid, _("Valid") if valid else _("Not valid")
+
+
+def upcoming_events_summary():
+    """Upcoming events with sales numbers, for the admin dashboard."""
+    events = Event.objects.filter(end_date__gte=timezone.now()).order_by("start_date")[:4]
+    rows = []
+    for e in events:
+        summary = event_summary(e)["summary"]
+        rows.append({"event": e, "url": reverse("admin:events_event_change", args=[e.pk]),
+                     "label": f"{summary['sold']} / {summary['max']}", **summary})
+    return rows

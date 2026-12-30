@@ -1,0 +1,96 @@
+{% extends "admin/base.html" %}
+{% load i18n static unfold %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'events/admin/admin.css' %}">{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="px-4 lg:px-8">
+  <div class="container mb-6 mx-auto -my-3 lg:mb-12">
+    <ul class="flex flex-wrap">
+      {% url 'admin:index' as link %}{% trans 'Home' as name %}{% include 'unfold/helpers/breadcrumb_item.html' with link=link name=name %}
+      {% url 'admin:events_event_changelist' as link %}{% include 'unfold/helpers/breadcrumb_item.html' with link=link name=opts.verbose_name_plural|capfirst %}
+      {% include 'unfold/helpers/breadcrumb_item.html' with link=change_url name=event.title %}
+      {% trans 'Statistics' as name %}{% include 'unfold/helpers/breadcrumb_item.html' with link='' name=name %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include "events/admin/_kpi.html" with label=_("Tickets sold") value=summary.sold sub=summary.max icon="confirmation_number" %}
+    {% include "events/admin/_kpi.html" with label=_("Revenue") value=summary.revenue money=True icon="euro" %}
+    {% include "events/admin/_kpi.html" with label=_("Checked in") value=summary.checked_in sub=summary.sold icon="how_to_reg" %}
+    {% include "events/admin/_kpi.html" with label=_("Awaiting payment") value=summary.pending icon="hourglass_top" %}
+  </div>
+
+  {% trans "Sales per day" as title %}
+  {% component "unfold/components/card.html" with title=title %}
+    {% component "unfold/components/chart/bar.html" with data=chart height=260 %}{% endcomponent %}
+  {% endcomponent %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    {% trans "Per ticket" as title %}
+    {% component "unfold/components/card.html" with title=title %}
+      <div class="flex flex-col gap-4">
+        {% for row in ticket_stats %}
+        <div>
+          <div class="flex justify-between text-sm mb-1">
+            <span class="font-medium">{{ row.ticket.title }}{% if row.ticket.disabled %} <span class="text-base-500">({% trans "hidden" %})</span>{% endif %}</span>
+            <span>{{ row.sold }} / {{ row.ticket.max_participants }} · € {{ row.ticket.price.amount }}</span>
+          </div>
+          <div class="ev-progress"><div style="width:{{ row.pct }}%"></div></div>
+        </div>
+        {% empty %}
+        <p class="text-base-500">{% trans "No tickets yet." %}</p>
+        {% endfor %}
+        <div>
+          <div class="flex justify-between text-sm mb-1 font-semibold"><span>{% trans "Total event" %}</span><span>{{ summary.sold }} / {{ summary.max }}</span></div>
+          <div class="ev-progress"><div style="width:{{ summary.pct }}%"></div></div>
+        </div>
+      </div>
+    {% endcomponent %}
+
+    {% trans "Discount codes used" as title %}
+    {% component "unfold/components/card.html" with title=title %}
+      {% for d in discounts %}
+      <div class="flex justify-between text-sm py-2 border-b dark:border-base-800">
+        <span class="font-medium">{{ d.discount_code__code }}</span>
+        <span>{{ d.n }}× · − € {{ d.total|floatformat:2 }}</span>
+      </div>
+      {% empty %}
+      <p class="text-base-500 text-sm">{% trans "No discount codes used for this event." %}</p>
+      {% endfor %}
+    {% endcomponent %}
+  </div>
+
+  {% trans "Latest orders" as title %}
+  {% component "unfold/components/card.html" with title=title %}
+    <table class="w-full text-sm">
+      <thead><tr class="text-left text-base-500">
+        <th class="py-2">#</th><th>{% trans "Buyer" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Status" %}</th><th>{% trans "Created" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for p in recent_payments %}
+        <tr class="border-t dark:border-base-800">
+          <td class="py-2"><a class="text-primary-600" href="{% url 'admin:events_payment_change' p.pk %}">{{ p.pk }}</a></td>
+          <td>{{ p.first_name }} {{ p.last_name }}<div class="text-base-500 text-xs">{{ p.mail }}</div></td>
+          <td>€ {{ p.amount.amount|floatformat:2 }}</td>
+          <td>{% include "unfold/helpers/label.html" with text=p.get_status_display type=p.label_type %}</td>
+          <td>{{ p.created_at|date:"d/m/Y H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="py-2 text-base-500">{% trans "No orders yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="mt-4 flex gap-4">
+      <a class="text-primary-600 font-medium" href="{{ participants_url }}">{% trans "All participants" %} →</a>
+      <a class="text-primary-600 font-medium" href="{% url 'admin:events_payment_changelist' %}?event__id__exact={{ event.pk }}">{% trans "All payments" %} →</a>
+    </div>
+  {% endcomponent %}
+</div>
+{% endblock %}

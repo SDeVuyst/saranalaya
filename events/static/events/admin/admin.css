@@ -1,0 +1,19 @@
+/* Small additions to Unfold's compiled Tailwind for the events admin pages. */
+.ev-actions{display:flex;gap:.5rem}
+.ev-actions > *{flex:1 1 0}
+@media (min-width:1024px){.ev-actions{flex-direction:column;width:14rem}}
+.ev-progress{height:6px;border-radius:4px;background:rgba(127,127,127,.2);overflow:hidden}
+.ev-progress > div{height:100%;background:rgb(147 51 234)}
+.ev-scan-status{font-size:1.75rem;font-weight:700;padding:1.25rem;border-radius:.5rem;text-align:center;transition:background .2s}
+.ev-scan-status.is-idle{background:rgba(127,127,127,.12)}
+.ev-scan-status.is-ok{background:#16a34a;color:#fff}
+.ev-scan-status.is-bad{background:#dc2626;color:#fff}
+#reader{border:0!important}
+#reader video{border-radius:.5rem}
+.top-3 { top: .75rem; }
+.right-3 { right: .75rem; }
+@media (max-width:640px){
+  .ev-actions{flex-direction:column}
+  [x-data^="{openTab"] > ul{flex-wrap:wrap;gap:.5rem 1.5rem}
+}
+fieldset.module{min-width:0}

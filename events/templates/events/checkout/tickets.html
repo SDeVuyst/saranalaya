@@ -1,0 +1,65 @@
+{% extends "events/checkout/base.html" %}
+
+{% block panel %}
+<form method="post" id="ticket-form">
+  {% csrf_token %}
+  <div class="qty-list">
+    {% for row in rows %}
+    <div class="qty-row{% if row.max < 1 %} is-disabled{% endif %}" data-price="{{ row.ticket.price.amount|stringformat:'s' }}">
+      <div class="qty-row__info">
+        <strong>{% if row.ticket.icon %}<i class="bi bi-{{ row.ticket.icon }}"></i> {% endif %}{{ row.ticket.title }}</strong>
+        {% if row.ticket.subtitle %}<span>{{ row.ticket.subtitle }}</span>{% endif %}
+        <span class="qty-row__price">{% if row.ticket.is_free %}Gratis{% else %}€ {{ row.ticket.price.amount|floatformat:2 }}{% endif %}</span>
+      </div>
+      {% if row.max < 1 %}
+        <span class="badge">Uitverkocht</span>
+      {% else %}
+      <div class="stepper">
+        <button type="button" class="stepper__btn" data-step="-1" aria-label="Minder {{ row.ticket.title }}"><i class="bi bi-dash-lg"></i></button>
+        <input type="number" name="ticket_{{ row.ticket.pk }}" value="{{ row.qty }}" min="0" max="{{ row.max }}" inputmode="numeric" aria-label="Aantal {{ row.ticket.title }}">
+        <button type="button" class="stepper__btn" data-step="1" aria-label="Meer {{ row.ticket.title }}"><i class="bi bi-plus-lg"></i></button>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel__foot">
+    <div class="total">Totaal <strong id="total">€ 0,00</strong></div>
+    <button type="submit" class="btn btn--primary" id="next" disabled>Verder <i class="bi bi-arrow-right"></i></button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const form = document.getElementById("ticket-form");
+  const fmt = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" });
+  function update() {
+    let total = 0, count = 0;
+    form.querySelectorAll(".qty-row").forEach((row) => {
+      const input = row.querySelector("input");
+      if (!input) return;
+      const max = +input.max, value = Math.max(0, Math.min(max, parseInt(input.value) || 0));
+      input.value = value;
+      count += value;
+      total += value * parseFloat(row.dataset.price);
+    });
+    const totalEl = document.getElementById("total"), text = fmt.format(total);
+    if (totalEl.textContent !== text) {
+      totalEl.textContent = text;
+      totalEl.classList.remove("is-bump"); void totalEl.offsetWidth; totalEl.classList.add("is-bump");
+    }
+    document.getElementById("next").disabled = count < 1;
+  }
+  form.addEventListener("click", (e) => {
+    const btn = e.target.closest(".stepper__btn");
+    if (!btn) return;
+    const input = btn.parentElement.querySelector("input");
+    input.value = (parseInt(input.value) || 0) + +btn.dataset.step;
+    update();
+  });
+  form.addEventListener("input", update);
+  update();
+</script>
+{% endblock %}

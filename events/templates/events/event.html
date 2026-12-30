@@ -1,0 +1,147 @@
+{% extends "events/base.html" %}
+{% load static dutch_date %}
+
+{% block meta %}
+  <meta name="description" content="{{ event.description|striptags|truncatechars:160 }}">
+  <meta property="og:title" content="Saranalaya - {{ event.title }}">
+  <meta property="og:type" content="event">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:image" content="{{ event.image.url }}">
+  <meta property="og:description" content="{{ event.description|striptags|truncatechars:200 }}">
+  <meta property="og:site_name" content="Saranalaya Evenementen">
+{% endblock %}
+
+{% block nav %}
+  <div class="site-nav__links">
+    {% if event.show_about %}<a href="#over">Over</a>{% endif %}
+    {% if event.show_tickets and tickets %}<a href="#tickets">Tickets</a>{% endif %}
+    {% if event.show_gallery and photos %}<a href="#fotos">Foto's</a>{% endif %}
+    {% if event.show_faq and faqs %}<a href="#faq">FAQ</a>{% endif %}
+    {% if event.show_location %}<a href="#locatie">Locatie</a>{% endif %}
+  </div>
+  {% include "events/_buy_button.html" with small=True %}
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  {% if event.hero_layout == "cover" %}
+    {% if event.hero_style == "video" %}
+      <video class="hero__media" autoplay loop muted playsinline poster="{{ event.image.url }}">
+        <source src="{% if event.hero_video %}{{ event.hero_video.url }}{% else %}{% static 'events/video/main.mp4' %}{% endif %}" type="video/mp4">
+      </video>
+    {% elif event.hero_style == "image" %}
+      <img class="hero__media" src="{{ event.image.url }}" alt="">
+    {% endif %}
+    <div class="hero__overlay"></div>
+  {% endif %}
+
+  <div class="container hero__inner">
+    <div class="hero__text">
+      <p class="hero__eyebrow"><i class="bi bi-calendar-event"></i> {{ event.start_date|dutch_date }}</p>
+      <h1 class="hero__title">{{ event.title }}</h1>
+      {% if event.subtitle %}<p class="hero__subtitle">{{ event.subtitle }}</p>{% endif %}
+      <div class="hero__meta">
+        <span><i class="bi bi-clock"></i>
+          {% if event.is_same_day %}{{ event.start_date|dutch_time }} – {{ event.end_date|dutch_time }}{% else %}{{ event.start_date|dutch_datetime }} – {{ event.end_date|dutch_datetime }}{% endif %}
+        </span>
+        <span><i class="bi bi-geo-alt"></i> {{ event.location_short }}</span>
+      </div>
+      <div class="hero__actions">
+        {% include "events/_buy_button.html" %}
+        {% if event.show_about %}<a class="btn btn--ghost" href="#over">Meer info</a>{% endif %}
+      </div>
+    </div>
+    {% if event.hero_layout != "cover" %}
+    <div class="hero__aside{% if event.hero_style == 'gradient' %} hero__aside--date{% endif %}">
+      {% if event.hero_style == "video" %}
+        <video autoplay loop muted playsinline poster="{{ event.image.url }}">
+          <source src="{% if event.hero_video %}{{ event.hero_video.url }}{% else %}{% static 'events/video/main.mp4' %}{% endif %}" type="video/mp4">
+        </video>
+      {% elif event.hero_style == "image" %}
+        <img src="{{ event.image.url }}" alt="{{ event.title }}">
+      {% else %}
+        <span class="hero__day">{{ event.start_date|date:"j" }}</span>
+        <span class="hero__month">{{ event.start_date|date:"F Y" }}</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if event.show_about %}
+<section class="section" id="over">
+  <div class="container about">
+    <div class="about__text prose">
+      <p class="section__eyebrow">Over het evenement</p>
+      <h2 class="section__title">{{ event.title }}</h2>
+      {{ event.description|safe }}
+    </div>
+    <div class="about__media"><img src="{{ event.image.url }}" alt="{{ event.title }}"></div>
+  </div>
+</section>
+{% endif %}
+
+{% if event.show_tickets and tickets %}
+<section class="section section--alt" id="tickets">
+  <div class="container">
+    <div class="section__head">
+      <p class="section__eyebrow">Tickets</p>
+      <h2 class="section__title">Kies je ticket</h2>
+      {% if event.sales_open and event.remaining_tickets <= 20 %}<p class="section__lead">Nog maar {{ event.remaining_tickets }} plaatsen beschikbaar!</p>{% endif %}
+    </div>
+    <div class="ticket-grid">
+      {% for ticket in tickets %}
+        {% include "events/_ticket_card.html" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if event.show_gallery and photos %}
+<section class="section" id="fotos">
+  <div class="container">
+    <div class="section__head"><p class="section__eyebrow">Sfeer</p><h2 class="section__title">Foto's</h2></div>
+    <div class="gallery">
+      {% for photo in photos %}
+      <figure class="gallery__item">
+        <a href="{{ photo.image.url }}" target="_blank" rel="noopener"><img src="{{ photo.image.url }}" alt="{{ photo.caption }}" loading="lazy"></a>
+        {% if photo.caption %}<figcaption>{{ photo.caption }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if event.show_faq and faqs %}
+<section class="section section--alt" id="faq">
+  <div class="container container--narrow">
+    <div class="section__head"><p class="section__eyebrow">Goed om te weten</p><h2 class="section__title">Veelgestelde vragen</h2></div>
+    <div class="faq">
+      {% for faq in faqs %}
+      <details class="faq__item"{% if forloop.first %} open{% endif %}>
+        <summary>{{ faq.question }}<i class="bi bi-plus-lg"></i></summary>
+        <div class="faq__answer">{{ faq.answer|linebreaks }}</div>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if event.show_location %}
+<section class="section" id="locatie">
+  <div class="container location">
+    <div class="location__text prose">
+      <p class="section__eyebrow">Locatie</p>
+      <h2 class="section__title">{{ event.location_short }}</h2>
+      {{ event.location_long|safe }}
+    </div>
+    {% if event.google_maps_embed_url %}
+    <iframe class="location__map" src="{{ event.google_maps_embed_url }}" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Kaart"></iframe>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

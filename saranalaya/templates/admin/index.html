@@ -41,6 +41,24 @@
             {% endfor %}
         {% endcomponent %}
         
+        {% if upcoming_events %}
+            {% trans "Upcoming events" as title %}
+            {% component "unfold/components/card.html" with class="mb-8" title=title %}
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {% for row in upcoming_events %}
+                        <a href="{{ row.url }}" class="block">
+                            <div class="flex justify-between mb-1">
+                                <span class="font-semibold text-font-important-light dark:text-font-important-dark">{{ row.event.title }}</span>
+                                <span class="text-sm">{{ row.event.start_date|date:"d/m/Y" }}</span>
+                            </div>
+                            {% component "unfold/components/progress.html" with value=row.pct title=row.event.get_status_display description=row.label %}{% endcomponent %}
+                            <div class="text-sm mt-1">€ {{ row.revenue|floatformat:2 }} · {{ row.checked_in }} {% trans "checked in" %}</div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% endcomponent %}
+        {% endif %}
+
         {% trans "Income" as title %}
         {% component "unfold/components/card.html" with class="mb-8" title=title %}
             {% component "unfold/components/chart/bar.html" with data=chart height=320 %}{% endcomponent %}

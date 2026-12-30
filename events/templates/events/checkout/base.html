@@ -1,0 +1,35 @@
+{% extends "events/base.html" %}
+{% load dutch_date %}
+
+{% block title %}Tickets | {{ event.title }}{% endblock %}
+{% block body_class %}page-checkout{% endblock %}
+
+{% block nav %}<a class="site-nav__back" href="{{ event.get_absolute_url }}"><i class="bi bi-arrow-left"></i> Terug naar evenement</a>{% endblock %}
+
+{% block content %}
+<section class="checkout">
+  <div class="container container--narrow">
+    <header class="checkout__head">
+      <p class="section__eyebrow">{{ event.start_date|dutch_date }} · {{ event.location_short }}</p>
+      <h1 class="section__title">{{ event.title }}</h1>
+    </header>
+
+    {% if steps %}
+    <ol class="steps">
+      {% for step in steps %}
+      <li class="steps__item{% if step.current %} is-current{% elif step.reachable %} is-done{% endif %}">
+        {% if step.reachable %}<a href="{% url step.url_name event.slug %}">{% endif %}
+          <span class="steps__num">{% if step.reachable %}<i class="bi bi-check-lg"></i>{% else %}{{ step.number }}{% endif %}</span>
+          <span class="steps__label">{{ step.label }}</span>
+        {% if step.reachable %}</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if error %}<div class="alert alert--error"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
+
+    <div class="panel">{% block panel %}{% endblock %}</div>
+  </div>
+</section>
+{% endblock %}

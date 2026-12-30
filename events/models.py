@@ -1,121 +1,29 @@
 import secrets
 import string
+from decimal import Decimal
 from email.utils import formataddr
-from io import BytesIO
-from typing import Iterable
 
-import pytz
 import qrcode
 from ckeditor.fields import RichTextField
 from django.conf import settings
-from django.utils.translation import pgettext_lazy
-from django.contrib.staticfiles import finders
 from django.core.mail import EmailMessage
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
+from django.db.models.functions import Lower
 from django.http import HttpResponse
 from django.template.loader import render_to_string
-from django.utils import timezone
-from django.utils.html import strip_tags
+from django.urls import reverse
+from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from djmoney.models.fields import MoneyField
-from PIL import Image
-from reportlab.lib.pagesizes import letter
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen import canvas
 from simple_history.models import HistoricalRecords
 
-from .templatetags import dutch_date
+from . import themes
 from .utils import helpers
 
-
-class Event(models.Model):
-
-    def __str__(self) -> str:
-        return self.title
-    
-    class Meta:
-        get_latest_by = "pk"
-    
-    title = models.CharField(max_length=100, verbose_name=_("Title"))
-    titel_sub = models.CharField(max_length=100, verbose_name=_("Title Subscript"))
-    description = RichTextField(verbose_name=_("Description"))
-    email_text = RichTextField(verbose_name=_("Email Text"))
-    start_date = models.DateTimeField(verbose_name=_("Start Date"))
-    end_date = models.DateTimeField(verbose_name=_("End Date"))
-    max_participants = models.IntegerField(verbose_name=_("Max Participants"))
-    location_short = models.CharField(max_length=50, verbose_name=_("Location (short)"))
-    location_long = RichTextField(verbose_name=_("Location (long)"))
-    image = models.ImageField(verbose_name=_("Image"), upload_to="events")
-    google_maps_embed_url = models.URLField(verbose_name=_("Google Maps embed URL"), max_length=512)
-    enable_selling = models.BooleanField(verbose_name=_("Enable Selling"), default=True)
-
-    history = HistoricalRecords(verbose_name=_("History"))
-
-    @property
-    def is_in_future(self):
-        brussels_tz = pytz.timezone('Europe/Brussels')
-        now = timezone.now().astimezone(brussels_tz)
-        start_date_brussels = self.start_date.astimezone(brussels_tz)
-        return now < start_date_brussels
-    
-    @property
-    def is_same_day(self):
-        return self.start_date.strftime("%d/%m/%Y") == self.end_date.strftime("%d/%m/%Y")
-    
-    @property
-    def is_sold_out(self):
-        # Total participants limit exceeded
-        event_sold_out = self.participants_count >= self.max_participants
-
-        # All tickets have their max participants limit exceeded
-        tickets_are_sold_out = all(ticket.is_sold_out for ticket in self.ticket_set.all())
-
-        return tickets_are_sold_out or event_sold_out
-
-    @property
-    def remaining_tickets(self):
-        return self.max_participants - self.participants_count
-    
-    @property
-    def participants_count(self):
-        return sum(ticket.participants_count for ticket in self.ticket_set.all())
-
-
-class Ticket(models.Model):
-
-    def __str__(self) -> str:
-        return self.title
-    
-    title = models.CharField(max_length=100, verbose_name=_("Title"))
-    description = models.TextField(verbose_name=_("Description"))
-    price = MoneyField(verbose_name="Price", default_currency="EUR", max_digits=10, decimal_places=2)
-    max_participants = models.IntegerField(verbose_name=_("Max Participants"))
-    event = models.ForeignKey(Event, verbose_name=_("Event"), on_delete=models.RESTRICT)
-
-    history = HistoricalRecords(verbose_name=_("History"))
-
-    @property 
-    def is_sold_out(self):
-        amount_of_participants_with_this_as_ticket = Participant.objects.filter(ticket_id=self.pk).filter(
-            Q(payment__status=PaymentStatus.PAID) | 
-            Q(payment__status=PaymentStatus.OPEN)
-        ).count()
-        return amount_of_participants_with_this_as_ticket >= self.max_participants
-    
-    @property
-    def remaining_tickets(self):
-        amount_of_participants_with_this_as_ticket = Participant.objects.filter(ticket_id=self.pk).count()
-        return self.max_participants - amount_of_participants_with_this_as_ticket
-    
-    @property
-    def participants_count(self):
-        return Participant.objects.filter(ticket_id=self.pk).filter(
-            Q(payment__status=PaymentStatus.PAID) | 
-            Q(payment__status=PaymentStatus.OPEN)
-        ).count()
-
+hex_color = RegexValidator(r"^#[0-9a-fA-F]{6}$", _("Use a hex colour like #e55f09."))
 
 
 class PaymentStatus:
@@ -126,208 +34,396 @@ class PaymentStatus:
     EXPIRED = "expired"
     FAILED = "failed"
 
-
     CHOICES = [
         (PAID, pgettext_lazy("payment status", "Paid")),
         (OPEN, pgettext_lazy("payment status", "Open")),
         (CANCELED, pgettext_lazy("payment status", "Canceled")),
         (EXPIRED, pgettext_lazy("payment status", "Expired")),
-        (FAILED, pgettext_lazy("payment status", "Failed"))
+        (FAILED, pgettext_lazy("payment status", "Failed")),
     ]
 
-
-class Payment(models.Model):
-    
-    def save(self, *args, **kwargs):
-        # Check if payment is received
-        if self.status == PaymentStatus.PAID:
-            self.send_mail()
-
-        super().save(*args, **kwargs)
+    # A participant holds a seat while its payment is paid or still pending; manual guests have no payment.
+    SEAT_TAKEN = Q(payment__isnull=True) | Q(payment__status__in=[PAID, OPEN])
 
 
-    mollie_id = models.CharField(verbose_name=_("Mollie id"), blank=True, null=True)
-    first_name = models.CharField(max_length=50, verbose_name=_("First Name"), blank=True, null=True)
-    last_name = models.CharField(max_length=50, verbose_name=_("Last Name"), blank=True, null=True)
-    mail = models.EmailField(verbose_name=_("Email"), max_length=254, blank=True, null=True)
-    status = models.CharField(max_length=10, choices=PaymentStatus.CHOICES, default=PaymentStatus.OPEN)
-    amount = MoneyField(verbose_name="Price", default_currency="EUR", max_digits=10, decimal_places=2, blank=True, null=True)
+class EventStatus:
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    CHOICES = [(DRAFT, _("Draft")), (PUBLISHED, _("Published"))]
+
+
+class Event(models.Model):
+    MODE_CHOICES = [("light", _("Light")), ("dark", _("Dark"))]
+    HERO_CHOICES = [("video", _("Video")), ("image", _("Image")), ("gradient", _("Colour gradient"))]
+    LAYOUT_CHOICES = [("cover", _("Full background")), ("split", _("Photo on the right")),
+                      ("split-left", _("Photo on the left")), ("framed", _("Photo below the title"))]
+    BUTTON_CHOICES = [("square", _("Square")), ("rounded", _("Rounded")), ("pill", _("Pill"))]
+
+    class Meta:
+        get_latest_by = "pk"
+        ordering = ("-start_date",)
+        verbose_name = _("Event")
+        verbose_name_plural = _("Events")
+
+    def __str__(self) -> str:
+        return self.title
+
+    # General
+    title = models.CharField(max_length=100, verbose_name=_("Title"))
+    subtitle = models.CharField(max_length=100, blank=True, verbose_name=_("Subtitle"))
+    slug = models.SlugField(unique=True, verbose_name=_("URL name"), help_text=_("Used in the web address: vanakaam.be/events/<url-name>/"))
+    status = models.CharField(max_length=10, choices=EventStatus.CHOICES, default=EventStatus.DRAFT, verbose_name=_("Status"))
+    start_date = models.DateTimeField(verbose_name=_("Start Date"))
+    end_date = models.DateTimeField(verbose_name=_("End Date"))
+    location_short = models.CharField(max_length=50, verbose_name=_("Location (short)"))
+    location_long = RichTextField(blank=True, verbose_name=_("Location (long)"))
+    google_maps_embed_url = models.URLField(blank=True, verbose_name=_("Google Maps embed URL"), max_length=512)
+
+    # Sales
+    enable_selling = models.BooleanField(verbose_name=_("Enable Selling"), default=True)
+    sales_start = models.DateTimeField(blank=True, null=True, verbose_name=_("Sales start"), help_text=_("Empty = immediately."))
+    sales_end = models.DateTimeField(blank=True, null=True, verbose_name=_("Sales end"), help_text=_("Empty = until the event starts."))
+    max_participants = models.PositiveIntegerField(verbose_name=_("Max Participants"))
+
+    # Content
+    description = RichTextField(verbose_name=_("Description"))
+    email_text = RichTextField(verbose_name=_("Email Text"))
+    image = models.ImageField(verbose_name=_("Image"), upload_to="events")
+    hero_video = models.FileField(blank=True, upload_to="events/video", verbose_name=_("Hero video"), help_text=_("MP4. Empty = default video."))
+    show_about = models.BooleanField(default=True, verbose_name=_("Show 'About' section"))
+    show_tickets = models.BooleanField(default=True, verbose_name=_("Show tickets section"))
+    show_location = models.BooleanField(default=True, verbose_name=_("Show location section"))
+    show_gallery = models.BooleanField(default=True, verbose_name=_("Show gallery (if it has photos)"))
+    show_faq = models.BooleanField(default=True, verbose_name=_("Show FAQ (if it has questions)"))
+
+    # Design
+    theme = models.CharField(max_length=20, choices=themes.THEME_CHOICES, default=themes.DEFAULT_THEME, verbose_name=_("Theme"))
+    color_primary = models.CharField(max_length=7, default="#e55f09", validators=[hex_color], verbose_name=_("Primary colour"))
+    color_accent = models.CharField(max_length=7, default="#f0a000", validators=[hex_color], verbose_name=_("Accent colour"))
+    color_mode = models.CharField(max_length=5, choices=MODE_CHOICES, default="dark", verbose_name=_("Light / dark"))
+    font_pair = models.CharField(max_length=20, choices=themes.FONT_CHOICES, default="outfit", verbose_name=_("Fonts"))
+    hero_layout = models.CharField(max_length=12, choices=LAYOUT_CHOICES, default="cover", verbose_name=_("Header layout"))
+    hero_style = models.CharField(max_length=10, choices=HERO_CHOICES, default="video", verbose_name=_("Header media"),
+                                  help_text=_("With a colour gradient and a photo layout, the date is shown in place of the photo."))
+    hero_overlay = models.PositiveSmallIntegerField(default=55, validators=[MaxValueValidator(90)], verbose_name=_("Header darkening (%)"),
+                                                    help_text=_("Only for the full background layout."))
+    button_style = models.CharField(max_length=10, choices=BUTTON_CHOICES, default="pill", verbose_name=_("Button shape"))
+
+    history = HistoricalRecords(verbose_name=_("History"))
+
+    def get_absolute_url(self):
+        return reverse("events:eventpage", kwargs={"slug": self.slug}, urlconf="events.urls")
+
+    @property
+    def is_published(self):
+        return self.status == EventStatus.PUBLISHED
+
+    @property
+    def is_in_future(self):
+        return timezone.now() < self.start_date
+
+    @property
+    def is_same_day(self):
+        tz = timezone.get_current_timezone()
+        return self.start_date.astimezone(tz).date() == self.end_date.astimezone(tz).date()
+
+    @property
+    def participants_count(self):
+        return Participant.objects.filter(PaymentStatus.SEAT_TAKEN, ticket__event=self).count()
+
+    @property
+    def remaining_tickets(self):
+        return max(self.max_participants - self.participants_count, 0)
+
+    @property
+    def is_sold_out(self):
+        tickets = [t for t in self.ticket_set.all() if not t.disabled]
+        return self.remaining_tickets <= 0 or not tickets or all(t.is_sold_out for t in tickets)
+
+    @property
+    def sales_open(self):
+        now = timezone.now()
+        return (
+            self.is_published
+            and self.enable_selling
+            and now < (self.sales_end or self.start_date)
+            and (self.sales_start is None or now >= self.sales_start)
+            and not self.is_sold_out
+        )
+
+    @property
+    def on_primary(self):
+        """Readable text colour on top of the primary colour."""
+        r, g, b = (int(self.color_primary[i:i + 2], 16) for i in (1, 3, 5))
+        return "#111111" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#ffffff"
+
+    @property
+    def fonts(self):
+        _label, heading, body = themes.FONT_PAIRS.get(self.font_pair, themes.FONT_PAIRS["outfit"])
+        return {"heading": heading, "body": body, "url": themes.google_fonts_url(self.font_pair)}
+
+
+class EventPhoto(models.Model):
+    class Meta:
+        ordering = ("order", "pk")
+        verbose_name = _("Photo")
+        verbose_name_plural = _("Gallery")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to="events/gallery", verbose_name=_("Image"))
+    caption = models.CharField(max_length=200, blank=True, verbose_name=_("Caption"))
+    order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Order"))
+
+
+class EventFAQ(models.Model):
+    class Meta:
+        ordering = ("order", "pk")
+        verbose_name = _("Question")
+        verbose_name_plural = _("FAQ")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="faqs")
+    question = models.CharField(max_length=200, verbose_name=_("Question"))
+    answer = models.TextField(verbose_name=_("Answer"))
+    order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Order"))
+
+
+class Ticket(models.Model):
+    class Meta:
+        ordering = ("order", "pk")
+        verbose_name = _("Ticket")
+        verbose_name_plural = _("Tickets")
+
+    def __str__(self) -> str:
+        return self.title
+
+    title = models.CharField(max_length=100, verbose_name=_("Title"))
+    subtitle = models.CharField(max_length=100, blank=True, verbose_name=_("Subtitle"))
+    icon = models.CharField(max_length=40, blank=True, default="ticket-perforated", verbose_name=_("Icon"),
+                            help_text=_("Bootstrap icon name, see icons.getbootstrap.com (e.g. ticket-perforated, star, people)."))
+    description = models.TextField(blank=True, verbose_name=_("Description"))
+    benefits = models.TextField(blank=True, verbose_name=_("Included"), help_text=_("One per line. Start a line with '-' for something that is not included."))
+    price = MoneyField(verbose_name=_("Price"), default_currency="EUR", max_digits=10, decimal_places=2, help_text=_("0 = free ticket."))
+    max_participants = models.PositiveIntegerField(verbose_name=_("Max Participants"))
+    max_per_order = models.PositiveSmallIntegerField(default=10, validators=[MinValueValidator(1)], verbose_name=_("Max per order"))
+    access_start = models.DateTimeField(blank=True, null=True, verbose_name=_("Access from"), help_text=_("Printed on the ticket. Empty = event start."))
+    access_end = models.DateTimeField(blank=True, null=True, verbose_name=_("Access until"), help_text=_("Printed on the ticket. Empty = event end."))
+    disabled = models.BooleanField(default=False, verbose_name=_("Hidden / not for sale"))
+    order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Order"))
+    event = models.ForeignKey(Event, verbose_name=_("Event"), on_delete=models.RESTRICT)
 
     history = HistoricalRecords(verbose_name=_("History"))
 
     @property
-    def success_url(self) -> str:
-        # Return a URL where users are redirected after
-        # they successfully complete a payment:
-        return f"http://vanakaam.be/ticket/{self.pk}/success"
+    def is_free(self):
+        return self.price.amount == 0
 
+    @property
+    def participants_count(self):
+        return Participant.objects.filter(PaymentStatus.SEAT_TAKEN, ticket=self).count()
+
+    @property
+    def remaining_tickets(self):
+        return max(self.max_participants - self.participants_count, 0)
+
+    @property
+    def is_sold_out(self):
+        return self.remaining_tickets <= 0
+
+    @property
+    def max_orderable(self):
+        return min(self.remaining_tickets, self.max_per_order, self.event.remaining_tickets)
+
+    @property
+    def benefit_lines(self):
+        """[(text, included)] parsed from the benefits field."""
+        lines = [line.strip() for line in self.benefits.splitlines() if line.strip()]
+        return [(line.lstrip("- ").strip(), not line.startswith("-")) for line in lines]
+
+    @property
+    def access_period(self):
+        return self.access_start or self.event.start_date, self.access_end or self.event.end_date
+
+
+class DiscountType:
+    PERCENT = "percent"
+    FIXED = "fixed"
+    CHOICES = [(PERCENT, _("Percentage")), (FIXED, _("Fixed amount"))]
+
+
+class DiscountCode(models.Model):
+    class Meta:
+        verbose_name = _("Discount code")
+        verbose_name_plural = _("Discount codes")
+        constraints = [models.UniqueConstraint(Lower("code"), name="events_discountcode_code_ci_uniq")]
+
+    def __str__(self):
+        return self.code
+
+    code = models.CharField(_("Code"), max_length=50, help_text=_("Not case sensitive."))
+    discount_type = models.CharField(_("Discount type"), max_length=10, choices=DiscountType.CHOICES, default=DiscountType.PERCENT)
+    amount = models.DecimalField(_("Value"), max_digits=10, decimal_places=2, validators=[MinValueValidator(0)],
+                                 help_text=_("Percentage (0-100) or a fixed amount in euro."))
+    valid_from = models.DateTimeField(_("Valid from"), null=True, blank=True)
+    valid_until = models.DateTimeField(_("Valid until"), null=True, blank=True)
+    max_uses = models.PositiveIntegerField(_("Max uses"), null=True, blank=True, help_text=_("Empty = unlimited."))
+    times_used = models.PositiveIntegerField(_("Times used"), default=0, editable=False)
+    active = models.BooleanField(_("Active"), default=True)
+    min_order_amount = models.DecimalField(_("Minimum order amount"), max_digits=10, decimal_places=2, null=True, blank=True)
+    events = models.ManyToManyField(Event, verbose_name=_("Events"), blank=True, help_text=_("Empty = all events."))
+    tickets = models.ManyToManyField(Ticket, verbose_name=_("Tickets"), blank=True,
+                                     help_text=_("Empty = all tickets. Otherwise the discount only applies to these tickets."))
+
+    history = HistoricalRecords(verbose_name=_("History"))
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.discount_type == DiscountType.PERCENT and self.amount is not None and self.amount > 100:
+            raise ValidationError({"amount": _("A percentage can be at most 100.")})
+
+    def is_valid_now(self):
+        now = timezone.now()
+        return (
+            self.active
+            and (self.valid_from is None or now >= self.valid_from)
+            and (self.valid_until is None or now <= self.valid_until)
+            and (self.max_uses is None or self.times_used < self.max_uses)
+        )
+
+    def calculate_discount(self, eligible_amount):
+        eligible_amount = Decimal(eligible_amount)
+        if self.discount_type == DiscountType.PERCENT:
+            discount = (eligible_amount * self.amount / Decimal("100")).quantize(Decimal("0.01"))
+        else:
+            discount = self.amount
+        return max(min(discount, eligible_amount), Decimal("0"))
+
+
+class Payment(models.Model):
+    class Meta:
+        verbose_name = _("Payment")
+        verbose_name_plural = _("Payments")
+        ordering = ("-pk",)
+
+    def __str__(self):
+        return f"#{self.pk} {self.first_name or ''} {self.last_name or ''}".strip()
+
+    mollie_id = models.CharField(max_length=64, verbose_name=_("Mollie id"), blank=True, null=True)
+    event = models.ForeignKey(Event, on_delete=models.RESTRICT, null=True, blank=True, verbose_name=_("Event"))
+    first_name = models.CharField(max_length=50, verbose_name=_("First Name"), blank=True, null=True)
+    last_name = models.CharField(max_length=50, verbose_name=_("Last Name"), blank=True, null=True)
+    mail = models.EmailField(verbose_name=_("Email"), max_length=254, blank=True, null=True)
+    status = models.CharField(max_length=10, choices=PaymentStatus.CHOICES, default=PaymentStatus.OPEN)
+    amount = MoneyField(verbose_name=_("Price"), default_currency="EUR", max_digits=10, decimal_places=2, blank=True, null=True)
+    subtotal = models.DecimalField(_("Subtotal"), max_digits=10, decimal_places=2, null=True, blank=True)
+    discount_amount = models.DecimalField(_("Discount"), max_digits=10, decimal_places=2, default=0)
+    discount_code = models.ForeignKey(DiscountCode, on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="payments", verbose_name=_("Discount code"))
+    created_at = models.DateTimeField(default=timezone.now, verbose_name=_("Created"))
+
+    history = HistoricalRecords(verbose_name=_("History"))
+
+    def save(self, *args, **kwargs):
+        # Only act on the transition to paid, so admin edits and repeated webhooks don't resend mails.
+        previous = Payment.objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
+        became_paid = self.status == PaymentStatus.PAID and previous != PaymentStatus.PAID
+        super().save(*args, **kwargs)
+
+        if became_paid:
+            if self.discount_code_id:
+                DiscountCode.objects.filter(pk=self.discount_code_id).update(times_used=F("times_used") + 1)
+            if self.participant_set.exists():
+                self.send_mail()
 
     def generate_ticket(self, for_email=False):
-        participants = Participant.objects.filter(payment=self)
-        tickets = []
-        for p in participants:
-            ticket = p.generate_ticket(return_as_http=False) 
+        from .ticket_renderer import render_participants_pdf
 
-            tickets.append(ticket)
-
-            
-        merged_buffer = helpers.merge_pdfs(tickets)
-        if for_email: return merged_buffer
-
-        response = HttpResponse(merged_buffer, content_type='application/pdf')
-        response['Content-Disposition'] = f'inline; filename="tickets-{self.pk}.pdf"'
-
+        buffer = render_participants_pdf(self.participant_set.select_related("ticket__event").order_by("pk"))
+        if for_email:
+            return buffer
+        response = HttpResponse(buffer, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="tickets-{self.pk}.pdf"'
         return response
 
     def send_mail(self):
-        # we only need first because all info is the same for the matching participants
-        participant = Participant.objects.filter(payment=self).first()
+        participants = list(self.participant_set.select_related("ticket__event").order_by("pk"))
+        participant = participants[0]
         event = participant.ticket.event
 
-        print(f"Sending confirmation email for event '{event.title}' to {participant.mail}")
-        
-        email_body = render_to_string('confirmation-email.html', {
-            'event': event,
-            'participant': participant,
-        })
+        lines = {}
+        for p in participants:
+            lines[p.ticket] = lines.get(p.ticket, 0) + 1
 
-        # Generate tickets PDF
-        tickets_pdf = self.generate_ticket(for_email=True)
+        with translation.override("nl"):
+            email_body = render_to_string("confirmation-email.html", {
+                "event": event,
+                "participant": participant,
+                "payment": self,
+                "lines": lines.items(),
+                "event_url": f"{settings.EVENTS_SITE_URL}{event.get_absolute_url()}",
+            })
 
         email = EmailMessage(
-            'Saranalaya | Bevestiging',
+            f"Saranalaya | Je tickets voor {event.title}",
             email_body,
-            formataddr(('Evenementen | Saranalaya', settings.EMAIL_HOST_USER)),
+            formataddr(("Evenementen | Saranalaya", settings.EMAIL_HOST_USER)),
             [participant.mail],
-            bcc=[settings.EMAIL_HOST_USER]
+            bcc=[settings.EMAIL_HOST_USER],
         )
-        email.content_subtype = 'html'
-
-        # add tickets as attachment
-        email.attach(f'tickets-{self.pk}.pdf', tickets_pdf.getvalue(), 'application/pdf')
+        email.content_subtype = "html"
+        email.attach(f"tickets-{self.pk}.pdf", self.generate_ticket(for_email=True).getvalue(), "application/pdf")
 
         helpers.attach_image(email, "logo")
         helpers.attach_image(email, "facebook")
         helpers.attach_image(email, "mail")
 
-        # Send the email
         email.send()
 
 
-
 class Participant(models.Model):
-
-    def __str__(self) -> str:
-        return f"{self.first_name} {self.last_name}" 
-    
     class Meta:
         get_latest_by = "pk"
-    
+        verbose_name = _("Participant")
+        verbose_name_plural = _("Participants")
+
+    def __str__(self) -> str:
+        return f"{self.first_name} {self.last_name}"
+
     first_name = models.CharField(max_length=50, verbose_name=_("First Name"))
     last_name = models.CharField(max_length=50, verbose_name=_("Last Name"))
     mail = models.EmailField(verbose_name=_("Email"), max_length=254)
-    payment = models.ForeignKey(Payment, on_delete=models.RESTRICT, verbose_name="Payment", blank=True, null=True)
-    attended = models.BooleanField(verbose_name=_("Attended"))
+    payment = models.ForeignKey(Payment, on_delete=models.RESTRICT, verbose_name=_("Payment"), blank=True, null=True)
+    attended = models.BooleanField(verbose_name=_("Attended"), default=False)
     description = models.TextField(blank=True, null=True, verbose_name=_("Description"))
     ticket = models.ForeignKey(Ticket, verbose_name=_("Ticket"), on_delete=models.RESTRICT)
 
     # seed for the QR codes
     random_seed = models.CharField(max_length=10, verbose_name="Random Seed", editable=False)
-    
-    history = HistoricalRecords(verbose_name=_("History"))
 
+    history = HistoricalRecords(verbose_name=_("History"))
 
     def save(self, *args, **kwargs):
         if not self.random_seed:
-            self.random_seed = self._generate_random_seed()
+            alphabet = string.ascii_letters + string.digits
+            self.random_seed = "".join(secrets.choice(alphabet) for _ in range(10))
         super().save(*args, **kwargs)
 
-    def _generate_random_seed(self):
-        alphabet = string.ascii_letters + string.digits
-        return ''.join(secrets.choice(alphabet) for _ in range(10))
-    
+    @property
+    def qr_payload(self):
+        # Format kept identical to older tickets so they still scan.
+        return f"participant_id:{self.pk}seed:{self.random_seed}"
+
     def generate_qr_code(self):
-        qr = qrcode.QRCode(
-            version=1,
-            error_correction=qrcode.constants.ERROR_CORRECT_L,
-            box_size=10,
-            border=4,
-        )
-        qr.add_data(f'participant_id:{self.pk}')
-        qr.add_data(f'seed:{self.random_seed}')
-
+        qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=2)
+        qr.add_data(self.qr_payload)
         qr.make(fit=True)
+        return qr.make_image(fill_color="black", back_color="white")
 
-        return qr.make_image(fill='black', back_color='white')
-    
     def generate_ticket(self, return_as_http=True):
-        # Create a buffer to hold the PDF data
-        buffer = BytesIO()
+        from .ticket_renderer import render_participants_pdf
 
-        # Create a canvas object
-        p = canvas.Canvas(buffer, pagesize=letter)
-
-        qr_img = self.generate_qr_code()
-
-        # Save the QR code image to a BytesIO object
-        qr_buffer = BytesIO()
-        qr_img.save(qr_buffer, format='PNG')
-        qr_buffer.seek(0)
-
-        qr_image = Image.open(qr_buffer)
-        temp_path = "/tmp/qr_code.png"
-        qr_image.save(temp_path)
-
-        print(f"QR code saved to {temp_path}")
-
-        # Draw the QR code image onto the PDF
-        p.drawImage(temp_path, 400, 590, 170, 170)
-
-        print(f"QR code drawn on PDF at position (400, 590) with size (170, 170)")
-
-        # Add Care India logo
-        logo_path = finders.find('events/images/logo-with-bg.jpg')
-        p.drawImage(logo_path, 100, 730, 427 * 0.3, 58 * 0.3)
-
-        print(f"Logo drawn on PDF at position (100, 730) with size (128.1, 17.4)")
-
-        # get info about event
-        event = self.ticket.event
-        if dutch_date.dutch_date(event.start_date) == dutch_date.dutch_date(event.end_date):
-            formatted_date = f"{dutch_date.dutch_datetime(event.start_date)} - {dutch_date.dutch_time(event.end_date)}"
-        else:
-            formatted_date = f"{dutch_date.dutch_datetime(event.start_date)} - {dutch_date.dutch_datetime(event.end_date)}"
-
-        # Add ticket details
-        # Set correct font for title
-        font_path = finders.find('events/fonts/Outfit-Bold.ttf')
-        pdfmetrics.registerFont(TTFont('Outfit', font_path))
-        p.setFont("Outfit", 25)
-        p.drawString(100, 690, str(event))
-
-        print(f"Event title '{event}' drawn on PDF at position (100, 690) with font size 25")
-
-        # Set correct font for description
-        font_path = finders.find('events/fonts/Outfit-Regular.ttf')
-        pdfmetrics.registerFont(TTFont('Outfit', font_path))
-        p.setFont("Outfit", 18)
-
-        print(f"Description font set to 'Outfit' with size 18")
-
-        p.drawString(100, 660, formatted_date)
-        p.drawString(100, 635, str(self.ticket))
-        p.drawString(100, 610, strip_tags(event.location_short))
-
-        # Finalize the PDF
-        p.save()
-
-        # Get the value of the BytesIO buffer and write it to the response
-        buffer.seek(0)
-
+        buffer = render_participants_pdf([self])
         if not return_as_http:
             return buffer
-        
-        response = HttpResponse(buffer, content_type='application/pdf')
-        response['Content-Disposition'] = f'inline; filename="ticket-{self.pk}.pdf"'
-
+        response = HttpResponse(buffer, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="ticket-{self.pk}.pdf"'
         return response

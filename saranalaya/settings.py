@@ -183,6 +183,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
+# Public events site (served by events.urls through DomainMiddleware); used for links from the admin and emails.
+EVENTS_SITE_URL = os.environ.get("EVENTS_SITE_URL", "https://vanakaam.be")
+
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'mediafiles')
 
@@ -352,6 +355,16 @@ UNFOLD = {
                         "icon": "group",
                         "link": reverse_lazy("admin:events_participant_changelist"),
                     },
+                    {
+                        "title": _("Payments"),
+                        "icon": "payments",
+                        "link": reverse_lazy("admin:events_payment_changelist"),
+                    },
+                    {
+                        "title": _("Discount codes"),
+                        "icon": "sell",
+                        "link": reverse_lazy("admin:events_discountcode_changelist"),
+                    },
                 ]
             },
 
@@ -361,7 +374,7 @@ UNFOLD = {
                     {
                         "title": _("Scanner"),
                         "icon": "qr_code_scanner",
-                        "link": "/events/scanner/",
+                        "link": reverse_lazy("admin:events_event_scanner"),
                     },
                     {
                         "title": _("Mail List"),

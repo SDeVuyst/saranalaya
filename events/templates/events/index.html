@@ -1,0 +1,29 @@
+{% extends "events/base.html" %}
+{% load dutch_date %}
+
+{% block content %}
+<section class="checkout">
+  <div class="container">
+    <header class="section__head">
+      <p class="section__eyebrow">Saranalaya</p>
+      <h1 class="section__title">Evenementen</h1>
+      <p class="section__lead">Met elk ticket steun je de kinderen van Saranalaya in India.</p>
+    </header>
+
+    {% if upcoming %}
+    <div class="event-grid">
+      {% for e in upcoming %}{% include "events/_event_card.html" %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="panel result"><p>Er zijn momenteel geen evenementen gepland. Kom snel terug!</p></div>
+    {% endif %}
+
+    {% if past %}
+    <h2 class="section__title section__title--small">Voorbije evenementen</h2>
+    <div class="event-grid event-grid--past">
+      {% for e in past %}{% include "events/_event_card.html" %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

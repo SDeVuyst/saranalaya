@@ -164,8 +164,8 @@ def contact(request):
 
 
 def redirect_to_events(request):
-    request.urlconf = 'events.urls'
-    return reverse('events:index')
+    from django.shortcuts import redirect
+    return redirect(settings.EVENTS_SITE_URL)
 
 
 def dashboard_callback(request, context):
@@ -306,5 +306,8 @@ def dashboard_callback(request, context):
             ],
         },
     )
+
+    from events.admin import upcoming_events_summary
+    context["upcoming_events"] = upcoming_events_summary()
 
     return context

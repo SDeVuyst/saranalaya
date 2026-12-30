@@ -276,6 +276,9 @@ table, td { color: #000000; } #u_body a { color: #0000ee; text-decoration: under
         
   <div style="font-size: 14px; color: #333333; line-height: 140%; text-align: left; word-wrap: break-word;">
     <p style="font-size: 14px; line-height: 140%;"><strong>Locatie :  </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{{ event.location_short }}</span> </p>
+    <p style="font-size: 14px; line-height: 140%;"><strong>Tickets : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{% for ticket, qty in lines %}{{ qty }}× {{ ticket.title }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></p>
+    {% if payment.discount_code %}<p style="font-size: 14px; line-height: 140%;"><strong>Korting : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">€ {{ payment.discount_amount }} ({{ payment.discount_code }})</span></p>{% endif %}
+    <p style="font-size: 14px; line-height: 140%;"><strong>Totaal : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">€ {{ payment.amount.amount|floatformat:2 }}</span></p>
   </div>
 
       </td>
@@ -291,7 +294,7 @@ table, td { color: #000000; } #u_body a { color: #0000ee; text-decoration: under
   <!--[if mso]><style>.v-button {background: transparent !important;}</style><![endif]-->
 <div align="center">
   <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="" style="height:41px; v-text-anchor:middle; width:167px;" arcsize="5%"  stroke="f" fillcolor="#e55f09"><w:anchorlock/><center style="color:#FFFFFF;"><![endif]-->
-    <a href="https://www.vanakaam.be/events/{{ event.id }}/" target="_blank" class="v-button" style="box-sizing: border-box;display: inline-block;text-decoration: none;-webkit-text-size-adjust: none;text-align: center;color: #FFFFFF; background-color: #e55f09; border-radius: 2px;-webkit-border-radius: 2px; -moz-border-radius: 2px; width:auto; max-width:100%; overflow-wrap: break-word; word-break: break-word; word-wrap:break-word; mso-border-alt: none;font-size: 14px;">
+    <a href="{{ event_url }}" target="_blank" class="v-button" style="box-sizing: border-box;display: inline-block;text-decoration: none;-webkit-text-size-adjust: none;text-align: center;color: #FFFFFF; background-color: #e55f09; border-radius: 2px;-webkit-border-radius: 2px; -moz-border-radius: 2px; width:auto; max-width:100%; overflow-wrap: break-word; word-break: break-word; word-wrap:break-word; mso-border-alt: none;font-size: 14px;">
       <span style="display:block;padding:12px 35px;line-height:120%;">Zie Evenement</span>
     </a>
     <!--[if mso]></center></v:roundrect><![endif]-->

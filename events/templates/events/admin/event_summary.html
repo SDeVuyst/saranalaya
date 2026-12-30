@@ -1,0 +1,28 @@
+{% load i18n %}
+{% if summary %}
+<div class="flex flex-col lg:flex-row gap-4 mb-6">
+  <div class="flex-grow grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include "events/admin/_kpi.html" with label=_("Tickets sold") value=summary.sold sub=summary.max icon="confirmation_number" %}
+    {% include "events/admin/_kpi.html" with label=_("Revenue") value=summary.revenue money=True icon="euro" %}
+    {% include "events/admin/_kpi.html" with label=_("Checked in") value=summary.checked_in sub=summary.sold icon="how_to_reg" %}
+    {% include "events/admin/_kpi.html" with label=_("Still available") value=summary.remaining icon="event_seat" %}
+  </div>
+  <div class="ev-actions">
+    <a href="{{ preview_url }}" target="_blank" class="flex items-center justify-center gap-2 font-medium px-3 py-2 rounded bg-primary-600 text-white">
+      <span class="material-symbols-outlined">visibility</span>{% trans "Open preview" %}
+    </a>
+    <a href="{{ stats_url }}" class="flex items-center justify-center gap-2 font-medium px-3 py-2 rounded border dark:border-base-700">
+      <span class="material-symbols-outlined">monitoring</span>{% trans "Statistics" %}
+    </a>
+    <button type="button" onclick="navigator.clipboard.writeText('{{ public_url }}');this.querySelector('span+span').textContent='{% trans "Copied!" %}'"
+            class="flex items-center justify-center gap-2 font-medium px-3 py-2 rounded border dark:border-base-700">
+      <span class="material-symbols-outlined">link</span><span>{% trans "Copy public link" %}</span>
+    </button>
+  </div>
+</div>
+{% if not summary.sales_open %}
+<div class="mb-6 px-4 py-3 rounded bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400 text-sm">
+  {% trans "Ticket sales are currently closed (draft, selling disabled, outside the sales period, or sold out)." %}
+</div>
+{% endif %}
+{% endif %}

@@ -1,0 +1,23 @@
+/* Arch (Boog): earthy and warm, elegant serif, photo in an arch, soft paper colours. */
+.theme-arch { --heading-weight: 600; --heading-spacing: -0.01em; }
+.theme-arch.mode-light { --bg: #f7f1e8; --bg-alt: #efe5d6; --surface: #fffaf3; --text: #2b2118; --muted: #74655a; --border: rgba(60, 40, 20, .14); }
+.theme-arch .hero__title { font-size: clamp(48px, 8vw, 112px); line-height: .95; }
+.theme-arch .hero__subtitle { font-style: italic; font-family: var(--font-heading); font-size: clamp(20px, 2.4vw, 28px); }
+.theme-arch .hero__eyebrow { color: var(--accent); letter-spacing: .2em; }
+.theme-arch .hero__eyebrow i { display: none; }
+.theme-arch .hero__eyebrow::before { content: ""; display: inline-block; width: 36px; height: 1px; background: currentColor; vertical-align: middle; margin-right: 12px; }
+.theme-arch.layout-framed .hero__eyebrow::after { content: ""; display: inline-block; width: 36px; height: 1px; background: currentColor; vertical-align: middle; margin-left: 12px; }
+.theme-arch .hero__aside { border-radius: 999px 999px var(--radius-card) var(--radius-card); aspect-ratio: 3 / 4; max-height: 76svh; justify-self: center; width: 100%; }
+.theme-arch.layout-framed .hero__aside { border-radius: 999px 999px 0 0; aspect-ratio: 21 / 9; max-height: none; }
+.theme-arch .hero__aside::after { content: ""; position: absolute; inset: 10px; border: 1px solid color-mix(in srgb, #fff 70%, transparent); border-radius: inherit; pointer-events: none; }
+.theme-arch .hero__meta i, .theme-arch .ticket-card__list i { color: var(--accent); }
+.theme-arch .section__eyebrow { color: var(--accent); letter-spacing: .2em; }
+.theme-arch .section__title { font-style: italic; }
+.theme-arch .ticket-card { border-radius: 200px 200px var(--radius-card) var(--radius-card); padding-top: 56px; text-align: center; align-items: center; }
+.theme-arch .ticket-card__head { flex-direction: column; }
+.theme-arch .ticket-card__icon { border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.theme-arch .ticket-card__list { text-align: left; }
+.theme-arch .about__media img { border-radius: 999px 999px var(--radius-card) var(--radius-card); aspect-ratio: 3 / 4; }
+.theme-arch .faq__item { background: transparent; border-width: 0 0 1px; border-radius: 0; padding: 0; }
+.theme-arch .site-footer { background: var(--bg-alt); }
+@media (max-width: 860px) { .theme-arch .hero__aside { aspect-ratio: 1; max-height: 46svh; width: auto; } }

@@ -1,4 +1,5 @@
 from django import template
+from django.utils import timezone
 import datetime
 
 register = template.Library()
@@ -20,6 +21,8 @@ WEEKDAYS_DUTCH = {
 def dutch_date(value):
     if not isinstance(value, datetime.date):
         return value
+    if isinstance(value, datetime.datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
 
     day = value.day
     month = MONTHS_DUTCH[value.month]
@@ -32,6 +35,8 @@ def dutch_date(value):
 def dutch_datetime(value):
     if not isinstance(value, datetime.datetime):
         return value
+    if timezone.is_aware(value):
+        value = timezone.localtime(value)
 
     day = value.day
     month = MONTHS_DUTCH[value.month]
@@ -44,5 +49,7 @@ def dutch_datetime(value):
 def dutch_time(value):
     if not isinstance(value, datetime.datetime):
         return value
+    if timezone.is_aware(value):
+        value = timezone.localtime(value)
 
     return value.strftime('%H:%M')

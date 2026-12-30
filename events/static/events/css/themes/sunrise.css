@@ -1,0 +1,21 @@
+/* Sunrise: light and warm, rounded shapes, photo in a soft organic shape and a wavy edge. */
+.theme-sunrise { --heading-spacing: -0.01em; }
+.theme-sunrise.layout-cover .hero { min-height: 88svh; }
+.theme-sunrise .hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 70px; z-index: 1;
+  background: var(--bg-alt);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 70' preserveAspectRatio='none'%3E%3Cpath d='M0 40 C 240 0 480 70 720 40 S 1200 0 1440 40 V70 H0Z'/%3E%3C/svg%3E") center / 100% 100%;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 70' preserveAspectRatio='none'%3E%3Cpath d='M0 40 C 240 0 480 70 720 40 S 1200 0 1440 40 V70 H0Z'/%3E%3C/svg%3E") center / 100% 100%;
+}
+.theme-sunrise .hero__inner { padding-bottom: 120px; }
+.theme-sunrise .hero__eyebrow { display: inline-block; justify-self: start; background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 99px; letter-spacing: .06em; }
+.theme-sunrise.layout-framed .hero__eyebrow, .theme-sunrise.layout-cover .hero__eyebrow { justify-self: center; }
+.theme-sunrise .hero__aside { border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; }
+.theme-sunrise.layout-framed .hero__aside { border-radius: 48px; }
+.theme-sunrise .hero__meta i { color: var(--accent); }
+.theme-sunrise .section__eyebrow { color: var(--accent); }
+.theme-sunrise .section--alt { background: var(--bg-alt); }
+.theme-sunrise .ticket-card__icon { border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.theme-sunrise .ticket-card__list i { color: var(--accent); }
+.theme-sunrise .about__media img { aspect-ratio: 1; border-radius: 42% 58% 55% 45% / 45% 45% 55% 55%; }
+.theme-sunrise .site-footer { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); }

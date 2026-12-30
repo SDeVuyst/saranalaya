@@ -1,0 +1,7 @@
+{% if event.sales_open %}
+  <a class="btn btn--primary{% if small %} btn--small{% endif %}" href="{% url 'events:checkout_tickets' event.slug %}">Koop tickets</a>
+{% elif event.is_sold_out and event.is_in_future %}
+  <span class="btn btn--disabled{% if small %} btn--small{% endif %}">Uitverkocht</span>
+{% elif not small and event.is_in_future %}
+  <span class="btn btn--disabled">Ticketverkoop gesloten</span>
+{% endif %}

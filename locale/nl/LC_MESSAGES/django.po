@@ -87,8 +87,8 @@ msgstr "Genereer Mail Lijst"
 msgid "Name"
 msgstr "Naam"
 
-#: .\admin_app\admin.py:533 .\admin_app\filters.py:49 .\admin_app\models.py:310
-#: .\events\models.py:41 .\events\models.py:91
+#: .\admin_app\admin.py:533 .\admin_app\filters.py:49
+#: .\admin_app\models.py:310 .\events\models.py:41 .\events\models.py:91
 msgid "Title"
 msgstr "Titel"
 
@@ -152,8 +152,8 @@ msgstr "1 Ouder"
 msgid "Two Parents"
 msgstr "2 Ouders"
 
-#: .\admin_app\models.py:58 .\admin_app\models.py:172 .\admin_app\models.py:219
-#: .\admin_app\models.py:241
+#: .\admin_app\models.py:58 .\admin_app\models.py:172
+#: .\admin_app\models.py:219 .\admin_app\models.py:241
 msgid "Active"
 msgstr "Actief"
 
@@ -165,8 +165,8 @@ msgstr "Ondersteuning"
 msgid "Left"
 msgstr "Weg"
 
-#: .\admin_app\models.py:67 .\admin_app\models.py:105 .\admin_app\models.py:148
-#: .\admin_app\models.py:266
+#: .\admin_app\models.py:67 .\admin_app\models.py:105
+#: .\admin_app\models.py:148 .\admin_app\models.py:266
 msgid "Child"
 msgstr "Kind"
 
@@ -182,7 +182,8 @@ msgstr "Adoptie"
 msgid "Adoption Parent Payment"
 msgstr "Adoptie-ouder Betaling"
 
-#: .\admin_app\models.py:71 .\admin_app\models.py:274 .\admin_app\models.py:290
+#: .\admin_app\models.py:71 .\admin_app\models.py:274
+#: .\admin_app\models.py:290
 msgid "Sponsor"
 msgstr "Sponsor"
 
@@ -221,8 +222,8 @@ msgstr "Onderwerp"
 msgid "Children"
 msgstr "Kinderen"
 
-#: .\admin_app\models.py:116 .\admin_app\models.py:204 .\admin_app\views.py:246
-#: .\saranalaya\settings.py:315
+#: .\admin_app\models.py:116 .\admin_app\models.py:204
+#: .\admin_app\views.py:246 .\saranalaya\settings.py:315
 msgid "Adoption Parents"
 msgstr "Adoptie-ouders"
 
@@ -514,13 +515,13 @@ msgstr "Over onze organisatie"
 #: .\admin_app\templates\pages\index.html:60
 msgid ""
 "Care India supports the Saranalaya orphanage in Thandalam, South India. "
-"Because it is a small-scale project, we only work with volunteers in Belgium "
-"and every euro collected goes entirely to the project."
+"Because it is a small-scale project, we only work with volunteers in Belgium"
+" and every euro collected goes entirely to the project."
 msgstr ""
 "Care India ondersteunt het kindertehuis Saranalaya gelegen in Thandalam, "
 "Zuid India. Doordat het om een kleinschalig project gaat, werken we enkel "
-"met vrijwilligers in België en gaat elke ingezamelde euro integraal naar het "
-"project."
+"met vrijwilligers in België en gaat elke ingezamelde euro integraal naar het"
+" project."
 
 #: .\admin_app\templates\pages\index.html:62
 msgid "More Info"
@@ -615,9 +616,9 @@ msgid ""
 "stories, challenges, and how our Flemish organization helps them build a "
 "better future."
 msgstr ""
-"Maak kennis met de kinderen die door C.A.R.E. in Chennai worden ondersteund. "
-"Lees meer over hun verhalen, uitdagingen en hoe onze Vlaamse organisatie hen "
-"helpt een betere toekomst op te bouwen."
+"Maak kennis met de kinderen die door C.A.R.E. in Chennai worden ondersteund."
+" Lees meer over hun verhalen, uitdagingen en hoe onze Vlaamse organisatie "
+"hen helpt een betere toekomst op te bouwen."
 
 #: .\admin_app\templates\pages\kinderen.html:10
 #: .\admin_app\templates\pages\kinderen.html:15
@@ -641,10 +642,10 @@ msgid ""
 "Saranalaya who no longer have parents."
 msgstr ""
 "De meeste van onze kinderen zijn halfweeskinderen. Vaak blijft de moeder "
-"alleen achter nadat de vader (en dus kostwinner) het gezin heeft verlaten of "
-"is overleden. Het leven in de sloppenwijken is zwaar en vaak is het voor de "
-"moeder onmogelijk om voor haar kind te zorgen, laat staan het naar school te "
-"sturen. Er zijn ook enkele kinderen in Saranalaya die geen ouders meer "
+"alleen achter nadat de vader (en dus kostwinner) het gezin heeft verlaten of"
+" is overleden. Het leven in de sloppenwijken is zwaar en vaak is het voor de"
+" moeder onmogelijk om voor haar kind te zorgen, laat staan het naar school "
+"te sturen. Er zijn ook enkele kinderen in Saranalaya die geen ouders meer "
 "hebben."
 
 #: .\admin_app\templates\pages\kinderen.html:77
@@ -744,46 +745,21 @@ msgstr "Over Ons | Care India"
 #: .\admin_app\templates\pages\over-ons.html:27
 msgid ""
 "\n"
-"            Saranalaya is a small and independent children's home in "
-"Chennai, southeastern India. There are 45-50 children living there and the "
-"family feeling is central. We take in children who do not have a (good) home "
-"situation and do our utmost to let them grow up without worries. In "
-"Saranalaya there is a strong emphasis on education. Every child gets the "
-"chance to go to school and after high school also to continue studying if "
-"they want to. Even the children who have left Saranalaya and are already on "
-"their own, are always welcome and often receive a push from Sundar as well. "
-"Thanks to Saranalaya, more than 150 underprivileged children have already "
-"been given a chance for a better life.\n"
+"            Saranalaya is a small and independent children's home in Chennai, southeastern India. There are 45-50 children living there and the family feeling is central. We take in children who do not have a (good) home situation and do our utmost to let them grow up without worries. In Saranalaya there is a strong emphasis on education. Every child gets the chance to go to school and after high school also to continue studying if they want to. Even the children who have left Saranalaya and are already on their own, are always welcome and often receive a push from Sundar as well. Thanks to Saranalaya, more than 150 underprivileged children have already been given a chance for a better life.\n"
 "            "
 msgstr ""
 "\n"
-"Saranalaya is een klein en onafhankelijk kindertehuis in Chennai, in het "
-"zuidoosten van India. Er wonen 45-50 kinderen en het familiegevoel staat "
-"centraal. Wij vangen kinderen op die geen (goede) thuissituatie hebben en "
-"doen ons uiterste best om ze zorgeloos te laten opgroeien. In Saranalaya "
-"ligt er een sterke nadruk op onderwijs. Ieder kind krijgt de kans om naar "
-"school te gaan en na de middelbare school ook om verder te studeren als ze "
-"dat willen. Zelfs de kinderen die Saranalaya hebben verlaten en er al alleen "
-"voor staan, zijn altijd welkom en krijgen vaak ook een duwtje van Sundar. "
-"Dankzij Saranalaya hebben al meer dan 150 kansarme kinderen een kans "
-"gekregen op een beter leven.\n"
+"Saranalaya is een klein en onafhankelijk kindertehuis in Chennai, in het zuidoosten van India. Er wonen 45-50 kinderen en het familiegevoel staat centraal. Wij vangen kinderen op die geen (goede) thuissituatie hebben en doen ons uiterste best om ze zorgeloos te laten opgroeien. In Saranalaya ligt er een sterke nadruk op onderwijs. Ieder kind krijgt de kans om naar school te gaan en na de middelbare school ook om verder te studeren als ze dat willen. Zelfs de kinderen die Saranalaya hebben verlaten en er al alleen voor staan, zijn altijd welkom en krijgen vaak ook een duwtje van Sundar. Dankzij Saranalaya hebben al meer dan 150 kansarme kinderen een kans gekregen op een beter leven.\n"
 "            "
 
 #: .\admin_app\templates\pages\over-ons.html:33
 msgid ""
 "\n"
-"            The children's home is run on a daily basis by Sundar, his wife "
-"Kavitha and a team of chefs, cleaners and teachers. The sponsorship needed "
-"to keep the home running comes mainly from Flemish aunties and uncles. Your "
-"support really makes a difference in the lives of our children in "
-"Saranalaya.\n"
+"            The children's home is run on a daily basis by Sundar, his wife Kavitha and a team of chefs, cleaners and teachers. The sponsorship needed to keep the home running comes mainly from Flemish aunties and uncles. Your support really makes a difference in the lives of our children in Saranalaya.\n"
 "            "
 msgstr ""
 "\n"
-"Het kindertehuis wordt dagelijks gerund door Sundar, zijn vrouw Kavitha en "
-"een team van chef-koks, schoonmakers en leraren. De sponsoring die nodig is "
-"om het huis draaiende te houden, komt vooral van Vlaamse tantes en ooms. Uw "
-"steun maakt echt een verschil in het leven van onze kinderen in Saranalaya.\n"
+"Het kindertehuis wordt dagelijks gerund door Sundar, zijn vrouw Kavitha en een team van chef-koks, schoonmakers en leraren. De sponsoring die nodig is om het huis draaiende te houden, komt vooral van Vlaamse tantes en ooms. Uw steun maakt echt een verschil in het leven van onze kinderen in Saranalaya.\n"
 "            "
 
 #: .\admin_app\templates\pages\over-ons.html:43
@@ -793,29 +769,11 @@ msgstr "Hoe het begon"
 #: .\admin_app\templates\pages\over-ons.html:45
 msgid ""
 "\n"
-"            In 1996, Veerle was doing an internship at a hospital in "
-"Chennai. One day she passed two young children tied to a tree, one of them "
-"battered with a shard of glass in the face. Together with Sundar, who was in "
-"charge of her, they got out of the rickshaw and waited with the young boys "
-"for their parents. When their father came home drunk several hours later, he "
-"made the unforgettable statement; “This is the best day of my life, you can "
-"have them,” and gave the boys' birth certificates to Veerle and Sundar. A "
-"few days later they gave shelter to a dozen street children in a rented "
-"house. In 2003, Saranalaya's final building was built in Thandalam, a small "
-"village just outside Chennai. \n"
+"            In 1996, Veerle was doing an internship at a hospital in Chennai. One day she passed two young children tied to a tree, one of them battered with a shard of glass in the face. Together with Sundar, who was in charge of her, they got out of the rickshaw and waited with the young boys for their parents. When their father came home drunk several hours later, he made the unforgettable statement; “This is the best day of my life, you can have them,” and gave the boys' birth certificates to Veerle and Sundar. A few days later they gave shelter to a dozen street children in a rented house. In 2003, Saranalaya's final building was built in Thandalam, a small village just outside Chennai. \n"
 "            "
 msgstr ""
 "\n"
-"In 1996 liep Veerle stage in een ziekenhuis in Chennai. Op een dag passeerde "
-"ze twee jonge kinderen die aan een boom waren vastgebonden, een van hen "
-"gehavend met een glasscherf in het gezicht. Samen met Sundar, die de leiding "
-"over haar had, stapten ze uit de riksja en wachtten ze met de jonge jongens "
-"op hun ouders. Toen hun vader enkele uren later dronken thuiskwam, deed hij "
-"de onvergetelijke uitspraak; \"Dit is de mooiste dag van mijn leven, je mag "
-"ze hebben\", en gaf de geboorteaktes van de jongens aan Veerle en Sundar. "
-"Een paar dagen later boden ze onderdak aan een tiental straatkinderen in een "
-"gehuurd huis. In 2003 werd het laatste gebouw van Saranalaya gebouwd in "
-"Thandalam, een klein dorpje net buiten Chennai. \n"
+"In 1996 liep Veerle stage in een ziekenhuis in Chennai. Op een dag passeerde ze twee jonge kinderen die aan een boom waren vastgebonden, een van hen gehavend met een glasscherf in het gezicht. Samen met Sundar, die de leiding over haar had, stapten ze uit de riksja en wachtten ze met de jonge jongens op hun ouders. Toen hun vader enkele uren later dronken thuiskwam, deed hij de onvergetelijke uitspraak; \"Dit is de mooiste dag van mijn leven, je mag ze hebben\", en gaf de geboorteaktes van de jongens aan Veerle en Sundar. Een paar dagen later boden ze onderdak aan een tiental straatkinderen in een gehuurd huis. In 2003 werd het laatste gebouw van Saranalaya gebouwd in Thandalam, een klein dorpje net buiten Chennai. \n"
 "            "
 
 #: .\admin_app\templates\pages\over-ons.html:55
@@ -910,8 +868,8 @@ msgid ""
 "for you to become uncle or auntie of one of the children."
 msgstr ""
 "Wil je graag een persoonlijke band opbouwen met een Saranalaya kind en zo "
-"een verbintenis aangaan voor een aantal jaren? Dan is het misschien een leuk "
-"idee voor je om oom of tante te worden van een van de kinderen."
+"een verbintenis aangaan voor een aantal jaren? Dan is het misschien een leuk"
+" idee voor je om oom of tante te worden van een van de kinderen."
 
 #: .\admin_app\templates\pages\steun-ons.html:175
 msgid ""
@@ -924,61 +882,40 @@ msgstr ""
 #: .\admin_app\templates\pages\steun-ons.html:180
 msgid ""
 "\n"
-"            You choose what bond you want with your Indian child, sending a "
-"photo of yourself or your family with a bill in simple English, is greatly "
-"appreciated. The children are very proud to have a family abroad helping to "
-"care for them, and photos and bills are cherished.\n"
+"            You choose what bond you want with your Indian child, sending a photo of yourself or your family with a bill in simple English, is greatly appreciated. The children are very proud to have a family abroad helping to care for them, and photos and bills are cherished.\n"
 "            "
 msgstr ""
 "\n"
-"U kiest zelf welke band u wilt met uw Indiase kind, het sturen van een foto "
-"van uzelf of uw gezin met een rekening in eenvoudig Engels, wordt zeer op "
-"prijs gesteld. De kinderen zijn erg trots dat ze een familie in het "
-"buitenland hebben die voor hen zorgt, en foto's en tekeningen worden "
-"gekoesterd.\n"
+"U kiest zelf welke band u wilt met uw Indiase kind, het sturen van een foto van uzelf of uw gezin met een rekening in eenvoudig Engels, wordt zeer op prijs gesteld. De kinderen zijn erg trots dat ze een familie in het buitenland hebben die voor hen zorgt, en foto's en tekeningen worden gekoesterd.\n"
 "            "
 
 #: .\admin_app\templates\pages\steun-ons.html:185
 msgid ""
 "\n"
-"            Some uncles and aunties send New Year and birthday cards or have "
-"their child treats on his/her birthday, others have even visited "
-"Saranalaya.  \n"
+"            Some uncles and aunties send New Year and birthday cards or have their child treats on his/her birthday, others have even visited Saranalaya.  \n"
 "            "
 msgstr ""
 "\n"
-"Sommige ooms en tantes sturen nieuwjaars- en verjaardagskaarten of laten hun "
-"kind traktaties doen op zijn/haar verjaardag, anderen hebben zelfs "
-"Saranalaya bezocht.  \n"
+"Sommige ooms en tantes sturen nieuwjaars- en verjaardagskaarten of laten hun kind traktaties doen op zijn/haar verjaardag, anderen hebben zelfs Saranalaya bezocht.  \n"
 "            "
 
 #: .\admin_app\templates\pages\steun-ons.html:191
 msgid ""
 "\n"
-"            Via onze <a href=\"https://www.facebook.com/"
-"groups/366106623433788\" target=\"_blank\">facebookpagina</a> en de <a "
-"href=\"/#contact\">3 maandelijkse nieuwsbrief</a> kan je het reilen en "
-"zeilen van de Saranalaya kinderen wat volgen en kan je zo meeleven met het "
-"dagelijkse leven daar.\n"
+"            Via onze <a href=\"https://www.facebook.com/groups/366106623433788\" target=\"_blank\">facebookpagina</a> en de <a href=\"/#contact\">3 maandelijkse nieuwsbrief</a> kan je het reilen en zeilen van de Saranalaya kinderen wat volgen en kan je zo meeleven met het dagelijkse leven daar.\n"
 "            "
 msgstr ""
 "\n"
-"Via onze <a href=\"https://www.facebook.com/groups/366106623433788\" "
-"target=\"_blank\">facebookpagina</a> en de <a href=\"/#contact\">3 "
-"maandelijkse nieuwsbrief</a> kan je het reilen en zeilen van de Saranalaya "
-"kinderen wat volgen en kan je zo meeleven met het dagelijkse leven "
-"daar.            "
+"Via onze <a href=\"https://www.facebook.com/groups/366106623433788\" target=\"_blank\">facebookpagina</a> en de <a href=\"/#contact\">3 maandelijkse nieuwsbrief</a> kan je het reilen en zeilen van de Saranalaya kinderen wat volgen en kan je zo meeleven met het dagelijkse leven daar.            "
 
 #: .\admin_app\templates\pages\steun-ons.html:197
 msgid ""
 "\n"
-"            More info? Feel free to contact <a href=\"mailto:"
-"linademan@telenet.be\">Lina</a>, she will be happy to explain more.\n"
+"            More info? Feel free to contact <a href=\"mailto:linademan@telenet.be\">Lina</a>, she will be happy to explain more.\n"
 "            "
 msgstr ""
 "\n"
-"Meer info? Neem gerust contact op met <a href=\"mailto:linademan@telenet."
-"be\">Lina</a>, zij legt je graag meer uit.            "
+"Meer info? Neem gerust contact op met <a href=\"mailto:linademan@telenet.be\">Lina</a>, zij legt je graag meer uit.            "
 
 #: .\admin_app\templates\pages\steun-ons.html:207
 msgid "Make a Donation"
@@ -1087,15 +1024,13 @@ msgstr "Bericht ontvangen"
 
 #: .\admin_app\views.py:153
 msgid ""
-"Thank you for completing the contact form. We have received your message in "
-"good order and will contact you as soon as possible.\n"
+"Thank you for completing the contact form. We have received your message in good order and will contact you as soon as possible.\n"
 "\n"
 "Kind regards\n"
 "\n"
 "The Care India Team"
 msgstr ""
-"Bedankt voor het invullen van het contactformulier. Wij hebben uw bericht in "
-"goede orde ontvangen en nemen zo spoedig mogelijk contact met u op.\n"
+"Bedankt voor het invullen van het contactformulier. Wij hebben uw bericht in goede orde ontvangen en nemen zo spoedig mogelijk contact met u op.\n"
 "\n"
 "Vriendelijke groeten\n"
 "\n"
@@ -1433,8 +1368,10 @@ msgid "This payment should not be created."
 msgstr "Deze betaling hoort niet aangemaakt te worden."
 
 #, python-format
-msgid "Added %(created)d payments for %(year)d. %(already)d were already present."
-msgstr "%(created)d betalingen toegevoegd voor %(year)d. %(already)d waren er al."
+msgid ""
+"Added %(created)d payments for %(year)d. %(already)d were already present."
+msgstr ""
+"%(created)d betalingen toegevoegd voor %(year)d. %(already)d waren er al."
 
 msgid "No letters"
 msgstr "Geen brieven"
@@ -1469,6 +1406,474 @@ msgstr "Donatie openen"
 #, python-format
 msgid "Add donation for %(name)s %(year)s"
 msgstr "Donatie toevoegen voor %(name)s %(year)s"
+
+#, python-format
+msgid "%(n)s participants marked as attended."
+msgstr "%(n)s deelnemers gemarkeerd als aanwezig."
+
+#, python-format
+msgid "%(n)s participants marked as not attended."
+msgstr "%(n)s deelnemers gemarkeerd als niet aanwezig."
+
+msgid "0 = free ticket."
+msgstr "0 = gratis ticket."
+
+msgid "A percentage can be at most 100."
+msgstr "Een percentage kan maximaal 100 zijn."
+
+msgid "Accent colour"
+msgstr "Accentkleur"
+
+msgid "Access from"
+msgstr "Toegang vanaf"
+
+msgid "Access until"
+msgstr "Toegang tot"
+
+msgid "All events"
+msgstr "Alle evenementen"
+
+msgid "All participants"
+msgstr "Alle deelnemers"
+
+msgid "All payments"
+msgstr "Alle betalingen"
+
+msgid "Answer"
+msgstr "Antwoord"
+
+msgid "Applies to"
+msgstr "Geldt voor"
+
+msgid "Awaiting payment"
+msgstr "Wacht op betaling"
+
+msgid ""
+"Bootstrap icon name, see icons.getbootstrap.com (e.g. ticket-perforated, "
+"star, people)."
+msgstr ""
+"Naam van een Bootstrap-icoon, zie icons.getbootstrap.com (bv. ticket-"
+"perforated, star, people)."
+
+msgid "Button shape"
+msgstr "Vorm knoppen"
+
+msgid "Buyer"
+msgstr "Koper"
+
+msgid "Caption"
+msgstr "Bijschrift"
+
+msgid ""
+"Changes to the design are shown here right away. They are only saved when "
+"you press Save."
+msgstr ""
+"Wijzigingen aan het ontwerp zie je hier meteen. Ze worden pas bewaard als je"
+" op Opslaan drukt."
+
+msgid "Checked in"
+msgstr "Ingecheckt"
+
+msgid ""
+"Choosing a theme fills in the colours, fonts and shapes below. You can still"
+" change them afterwards."
+msgstr ""
+"Een thema kiezen vult de kleuren, lettertypes en vormen hieronder in. Die "
+"kan je daarna nog aanpassen."
+
+msgid "Code"
+msgstr "Code"
+
+msgid "Colour gradient"
+msgstr "Kleurverloop"
+
+#, python-format
+msgid "Confirmation email sent to %(mail)s."
+msgstr "Bevestigingsmail verstuurd naar %(mail)s."
+
+msgid "Connection error"
+msgstr "Verbindingsfout"
+
+msgid "Copied!"
+msgstr "Gekopieerd!"
+
+msgid "Copy public link"
+msgstr "Kopieer publieke link"
+
+msgid "Created"
+msgstr "Aangemaakt"
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "Design"
+msgstr "Ontwerp"
+
+msgid "Discount"
+msgstr "Korting"
+
+msgid "Discount code"
+msgstr "Kortingscode"
+
+msgid "Discount codes"
+msgstr "Kortingscodes"
+
+msgid "Discount codes used"
+msgstr "Gebruikte kortingscodes"
+
+msgid "Discount type"
+msgstr "Soort korting"
+
+msgid "Draft"
+msgstr "Concept"
+
+msgid "Empty = all events."
+msgstr "Leeg = alle evenementen."
+
+msgid ""
+"Empty = all tickets. Otherwise the discount only applies to these tickets."
+msgstr "Leeg = alle tickets. Anders geldt de korting enkel op deze tickets."
+
+msgid "Empty = immediately."
+msgstr "Leeg = meteen."
+
+msgid "Empty = unlimited."
+msgstr "Leeg = onbeperkt."
+
+msgid "Empty = until the event starts."
+msgstr "Leeg = tot het evenement begint."
+
+msgid "Export to CSV"
+msgstr "Exporteer naar CSV"
+
+msgid "FAQ"
+msgstr "FAQ"
+
+msgid "Finished"
+msgstr "Afgelopen"
+
+msgid "Fixed amount"
+msgstr "Vast bedrag"
+
+msgid "Fonts"
+msgstr "Lettertypes"
+
+msgid "Gallery"
+msgstr "Galerij"
+
+msgid "General"
+msgstr "Algemeen"
+
+msgid "Header background"
+msgstr "Achtergrond bovenaan"
+
+msgid "Header darkening (%)"
+msgstr "Verdonkering bovenaan (%)"
+
+msgid "Hero video"
+msgstr "Video bovenaan"
+
+msgid "Hidden / not for sale"
+msgstr "Verborgen / niet te koop"
+
+msgid "Icon"
+msgstr "Icoon"
+
+msgid "Included"
+msgstr "Inbegrepen"
+
+msgid "Latest orders"
+msgstr "Laatste bestellingen"
+
+msgid "Light"
+msgstr "Licht"
+
+msgid "Light / dark"
+msgstr "Licht / donker"
+
+msgid "Limits"
+msgstr "Beperkingen"
+
+msgid "Live preview"
+msgstr "Live voorbeeld"
+
+msgid "MP4. Empty = default video."
+msgstr "MP4. Leeg = standaardvideo."
+
+msgid "Mail List"
+msgstr "Mailinglijst"
+
+msgid "Manual"
+msgstr "Manueel"
+
+msgid "Mark as attended"
+msgstr "Markeer als aanwezig"
+
+msgid "Mark as not attended"
+msgstr "Markeer als niet aanwezig"
+
+msgid "Max per order"
+msgstr "Max. per bestelling"
+
+msgid "Max uses"
+msgstr "Max. aantal keer te gebruiken"
+
+msgid "Minimum order amount"
+msgstr "Minimum bestelbedrag"
+
+msgid "No discount codes used for this event."
+msgstr "Nog geen kortingscodes gebruikt voor dit evenement."
+
+msgid "No orders yet."
+msgstr "Nog geen bestellingen."
+
+msgid "No tickets yet."
+msgstr "Nog geen tickets."
+
+msgid "Not case sensitive."
+msgstr "Hoofdletters maken niet uit."
+
+msgid "Not valid"
+msgstr "Niet geldig"
+
+msgid ""
+"One per line. Start a line with '-' for something that is not included."
+msgstr ""
+"Eén per lijn. Begin een lijn met '-' voor iets dat niet inbegrepen is."
+
+msgid "Only accept tickets for"
+msgstr "Enkel tickets aanvaarden voor"
+
+msgid "Only paid orders can receive tickets."
+msgstr "Enkel betaalde bestellingen kunnen tickets krijgen."
+
+msgid "Open participant"
+msgstr "Open deelnemer"
+
+msgid "Open preview"
+msgstr "Open voorbeeld"
+
+msgid "Or paste / type the QR text (handheld scanner)"
+msgstr "Of plak / typ de QR-tekst (handscanner)"
+
+msgid "Participant"
+msgstr "Deelnemer"
+
+msgid "Payment"
+msgstr "Betaling"
+
+msgid "Payments"
+msgstr "Betalingen"
+
+msgid "Per ticket"
+msgstr "Per ticket"
+
+msgid "Percentage"
+msgstr "Percentage"
+
+msgid "Percentage (0-100) or a fixed amount in euro."
+msgstr "Percentage (0-100) of een vast bedrag in euro."
+
+msgid "Photo"
+msgstr "Foto"
+
+msgid "Pill"
+msgstr "Pil"
+
+msgid "Preview on site"
+msgstr "Voorbeeld op site"
+
+msgid "Price"
+msgstr "Prijs"
+
+msgid "Primary colour"
+msgstr "Hoofdkleur"
+
+msgid "Printed on the ticket. Empty = event end."
+msgstr "Staat op het ticket. Leeg = einde evenement."
+
+msgid "Printed on the ticket. Empty = event start."
+msgstr "Staat op het ticket. Leeg = start evenement."
+
+msgid "Published"
+msgstr "Gepubliceerd"
+
+msgid "Question"
+msgstr "Vraag"
+
+msgid "Resend tickets"
+msgstr "Tickets opnieuw versturen"
+
+msgid "Revenue"
+msgstr "Opbrengst"
+
+msgid "Rounded"
+msgstr "Afgerond"
+
+msgid "Sales"
+msgstr "Verkoop"
+
+msgid "Sales end"
+msgstr "Einde verkoop"
+
+msgid "Sales per day"
+msgstr "Verkoop per dag"
+
+msgid "Sales start"
+msgstr "Start verkoop"
+
+msgid "Save the event once to see a live preview here."
+msgstr ""
+"Bewaar het evenement een eerste keer om hier een live voorbeeld te zien."
+
+msgid "Scan a ticket"
+msgstr "Scan een ticket"
+
+msgid "Send Confirmation Email"
+msgstr "Verstuur bevestigingsmail"
+
+msgid "Show 'About' section"
+msgstr "Toon sectie 'Over'"
+
+msgid "Show FAQ (if it has questions)"
+msgstr "Toon FAQ (als er vragen zijn)"
+
+msgid "Show gallery (if it has photos)"
+msgstr "Toon galerij (als er foto's zijn)"
+
+msgid "Show location section"
+msgstr "Toon sectie locatie"
+
+msgid "Show tickets section"
+msgstr "Toon sectie tickets"
+
+msgid "Sold"
+msgstr "Verkocht"
+
+msgid "Square"
+msgstr "Vierkant"
+
+#, python-format
+msgid "Statistics: %(event)s"
+msgstr "Statistieken: %(event)s"
+
+msgid "Still available"
+msgstr "Nog beschikbaar"
+
+msgid "Subtitle"
+msgstr "Ondertitel"
+
+msgid "Subtotal"
+msgstr "Subtotaal"
+
+msgid "The end date must be after the start date."
+msgstr "De einddatum moet na de startdatum liggen."
+
+msgid "Theme"
+msgstr "Thema"
+
+msgid "This event is published but has no tickets for sale."
+msgstr "Dit evenement is gepubliceerd maar heeft geen tickets te koop."
+
+msgid "This participant has no payment; download the ticket instead."
+msgstr "Deze deelnemer heeft geen betaling; download in de plaats het ticket."
+
+msgid ""
+"Ticket sales are currently closed (draft, selling disabled, outside the "
+"sales period, or sold out)."
+msgstr ""
+"De ticketverkoop is momenteel gesloten (concept, verkoop uitgeschakeld, "
+"buiten de verkoopperiode of uitverkocht)."
+
+msgid "Ticket scanner"
+msgstr "Ticketscanner"
+
+#, python-format
+msgid "Tickets resent for %(n)s paid orders."
+msgstr "Tickets opnieuw verstuurd voor %(n)s betaalde bestellingen."
+
+#, python-format
+msgid "Tickets sent to %(mail)s."
+msgstr "Tickets verstuurd naar %(mail)s."
+
+msgid "Tickets sold"
+msgstr "Tickets verkocht"
+
+msgid "Times used"
+msgstr "Aantal keer gebruikt"
+
+msgid "Total event"
+msgstr "Totaal evenement"
+
+msgid "URL name"
+msgstr "URL-naam"
+
+msgid "Upcoming events"
+msgstr "Komende evenementen"
+
+msgid "Use a hex colour like #e55f09."
+msgstr "Gebruik een hex-kleur zoals #e55f09."
+
+msgid "Used"
+msgstr "Gebruikt"
+
+msgid "Used in the web address: vanakaam.be/events/<url-name>/"
+msgstr "Gebruikt in het webadres: vanakaam.be/events/<url-naam>/"
+
+msgid "Valid"
+msgstr "Geldig"
+
+msgid "Valid from"
+msgstr "Geldig vanaf"
+
+msgid "Valid until"
+msgstr "Geldig tot"
+
+msgid "Value"
+msgstr "Waarde"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Welcome!"
+msgstr "Welkom!"
+
+msgid "checked in"
+msgstr "ingecheckt"
+
+msgid "hidden"
+msgstr "verborgen"
+
+msgid "Statistics"
+msgstr "Statistieken"
+
+msgid "Full background"
+msgstr "Volledige achtergrond"
+
+msgid "Photo on the right"
+msgstr "Foto rechts"
+
+msgid "Photo on the left"
+msgstr "Foto links"
+
+msgid "Photo below the title"
+msgstr "Foto onder de titel"
+
+msgid "Header layout"
+msgstr "Indeling bovenaan"
+
+msgid "Header media"
+msgstr "Beeld bovenaan"
+
+msgid ""
+"With a colour gradient and a photo layout, the date is shown in place of the"
+" photo."
+msgstr ""
+"Bij een kleurverloop met een indeling met foto staat de datum in de plaats "
+"van de foto."
+
+msgid "Only for the full background layout."
+msgstr "Enkel bij de indeling 'Volledige achtergrond'."
 
 #~ msgid "Mark as read"
 #~ msgstr "Markeer als gelezen"
@@ -1530,9 +1935,6 @@ msgstr "Donatie toevoegen voor %(name)s %(year)s"
 
 #~ msgid "Home"
 #~ msgstr "Home"
-
-#~ msgid "Statistics"
-#~ msgstr "Statistieken"
 
 #~ msgid "Choose years:"
 #~ msgstr "Kies Jaren:"

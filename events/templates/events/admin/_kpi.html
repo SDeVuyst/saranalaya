@@ -1,0 +1,7 @@
+<div class="bg-white border rounded shadow-sm p-4 relative overflow-hidden dark:bg-base-900 dark:border-base-800">
+  <span class="material-symbols-outlined absolute right-3 top-3 text-base-300 dark:text-base-600">{{ icon }}</span>
+  <div class="text-sm text-base-500">{{ label }}</div>
+  <div class="text-2xl font-semibold text-font-important-light dark:text-font-important-dark mt-1">
+    {% if money %}€ {{ value|floatformat:2 }}{% else %}{{ value }}{% endif %}{% if sub %}<span class="text-sm font-normal text-base-500"> / {{ sub }}</span>{% endif %}
+  </div>
+</div>

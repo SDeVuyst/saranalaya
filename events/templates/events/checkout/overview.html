@@ -1,0 +1,40 @@
+{% extends "events/checkout/base.html" %}
+
+{% block panel %}
+<form method="post">
+  {% csrf_token %}
+  <div class="summary">
+    <div class="summary__who">
+      <i class="bi bi-person-circle"></i>
+      <div><strong>{{ data.first_name }} {{ data.last_name }}</strong><span>{{ data.email }}</span></div>
+      <a href="{% url 'events:checkout_details' event.slug %}">Wijzig</a>
+    </div>
+
+    <table class="summary__table">
+      {% for row in rows %}
+      <tr class="{% if row.is_discount %}is-discount{% endif %}"><td>{{ row.label }}</td><td>€ {{ row.amount|floatformat:2 }}</td></tr>
+      {% endfor %}
+      <tr class="summary__total"><td>Totaal</td><td>€ {{ total|floatformat:2 }}</td></tr>
+    </table>
+
+    <div class="discount">
+      <label class="field">
+        <span>Kortingscode</span>
+        <div class="discount__row">
+          <input type="text" name="discount_code" value="{{ data.discount_code|default:'' }}" autocomplete="off" placeholder="Heb je een code?">
+          <button type="submit" name="apply_discount" value="1" class="btn btn--ghost">Toepassen</button>
+        </div>
+      </label>
+      {% if discount %}<p class="discount__ok"><i class="bi bi-check-circle"></i> Code <strong>{{ discount.code }}</strong> toegepast.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="panel__foot">
+    <a class="btn btn--ghost" href="{% url 'events:checkout_details' event.slug %}"><i class="bi bi-arrow-left"></i> Terug</a>
+    <button type="submit" class="btn btn--primary">
+      {% if total > 0 %}<i class="bi bi-lock"></i> Betalen{% else %}Bevestigen{% endif %}
+    </button>
+  </div>
+  <p class="panel__note">{% if total > 0 %}Je betaalt veilig via Mollie (Bancontact, kaart, …).{% endif %} Door te bestellen ga je akkoord met onze <a href="{% url 'events:beleid' %}" target="_blank">voorwaarden</a>.</p>
+</form>
+{% endblock %}

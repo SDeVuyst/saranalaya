@@ -1,0 +1,27 @@
+/* Sport: high contrast, condensed uppercase, diagonal cuts and stripes. */
+.theme-sport { --heading-transform: uppercase; --heading-spacing: .01em; --heading-weight: 700; }
+.theme-sport .hero { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5vw), 0 100%); }
+.theme-sport.layout-cover .hero { min-height: 94svh; }
+.theme-sport .hero__inner { padding-bottom: calc(72px + 5vw); }
+.theme-sport .hero__title { font-size: clamp(56px, 11vw, 150px); line-height: .9; }
+.theme-sport.layout-split .hero__title, .theme-sport.layout-split-left .hero__title { font-size: clamp(52px, 8vw, 120px); }
+.theme-sport .hero__title::after { content: ""; display: block; width: 120px; height: 10px; margin-top: 18px; background: var(--primary); transform: skewX(-20deg); transform-origin: left; animation: ev-grow .7s var(--ease) .7s both; }
+.theme-sport .hero__eyebrow { display: inline-block; justify-self: start; background: var(--primary); color: var(--on-primary); padding: 6px 12px; transform: skewX(-10deg); }
+.theme-sport .hero__meta i { color: var(--primary); }
+.theme-sport .hero__aside { border-radius: 0; clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); animation-name: ev-rise; }
+.theme-sport.layout-framed .hero__aside { clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); }
+.theme-sport .btn { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.theme-sport .btn--primary { transform: skewX(-8deg); }
+.theme-sport .btn--primary:hover { transform: skewX(-8deg) translateY(-2px); }
+.theme-sport .section__eyebrow { color: var(--accent); }
+.theme-sport .section__head { text-align: left; margin-left: 0; }
+.theme-sport .section--alt { background: repeating-linear-gradient(-45deg, var(--bg-alt) 0 24px, color-mix(in srgb, var(--bg-alt) 92%, var(--primary)) 24px 26px); }
+.theme-sport .ticket-card { border: 0; border-left: 6px solid var(--primary); }
+.theme-sport .ticket-card:nth-child(even) { border-left-color: var(--accent); }
+.theme-sport .ticket-card:hover { transform: translateX(6px); }
+.theme-sport .ticket-card__icon { background: var(--primary); color: var(--on-primary); }
+.theme-sport .ticket-card__price { font-size: 56px; }
+.theme-sport .faq__item { border-left: 4px solid var(--primary); }
+.theme-sport .steps__num { border-radius: 0; transform: skewX(-10deg); }
+.theme-sport .event-card { border-top-width: 6px; }
+@media (max-width: 860px) { .theme-sport .hero__aside { clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); } }

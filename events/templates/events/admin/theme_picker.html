@@ -1,0 +1,46 @@
+{% load i18n %}<link rel="stylesheet" href="{{ fonts_url }}">
+<style>
+  .ev-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;width:100%}
+  .ev-theme{cursor:pointer;border:2px solid rgba(127,127,127,.25);border-radius:10px;overflow:hidden;transition:border-color .15s,transform .15s;display:block}
+  .ev-theme:hover{transform:translateY(-2px)}
+  .ev-theme:has(input:checked){border-color:rgb(var(--color-primary-600, 147 51 234));box-shadow:0 0 0 3px rgba(147,51,234,.2)}
+  .ev-mock__img,.ev-mock__copy{transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+  .ev-theme:hover .ev-mock__img{transform:scale(1.04)}.ev-theme:hover .ev-mock__copy{transform:translateY(-2px)}
+  .ev-theme input{position:absolute;opacity:0;pointer-events:none}
+  .ev-mock{height:118px;position:relative;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px}
+  .ev-mock__title{font-size:18px;line-height:1.1;font-weight:700}
+  .ev-mock__btn{align-self:flex-start;font-size:10px;font-weight:700;padding:4px 10px;color:#fff}
+  .ev-mock__bar{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between}
+  .ev-mock__bar span{display:block;height:4px;width:30px;border-radius:2px;background:currentColor;opacity:.5}
+  .ev-mock__dot{position:absolute;right:12px;bottom:12px;width:14px;height:14px;border-radius:50%}
+  .ev-mock__img{position:absolute;top:24px;bottom:12px;width:38%;background:linear-gradient(160deg,var(--a),var(--p));opacity:.85}
+  .ev-mock--split .ev-mock__img{right:12px}.ev-mock--split-left .ev-mock__img{left:12px}
+  .ev-mock--split .ev-mock__copy{width:55%}.ev-mock--split-left .ev-mock__copy{margin-left:auto;width:55%}
+  .ev-mock--framed{justify-content:flex-start;padding-top:24px;align-items:center;text-align:center}
+  .ev-mock--framed .ev-mock__img{top:auto;left:12px;right:12px;width:auto;height:38px}
+  .ev-mock--framed .ev-mock__btn{align-self:center}
+  .ev-mock--cover{background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.6)),linear-gradient(160deg,var(--a),var(--p))!important;color:#fff!important}
+  .ev-mock__copy{display:flex;flex-direction:column;gap:6px;position:relative}
+  .ev-theme__text{padding:10px 12px;font-size:12px;line-height:1.35}
+  .ev-theme__text strong{display:block;font-size:14px;margin-bottom:2px}
+</style>
+<div class="ev-themes" data-theme-defaults='{{ defaults_json }}'>
+  {% for t in themes %}
+  <label class="ev-theme">
+    <input type="radio" name="{{ widget.name }}" value="{{ t.key }}" {% if t.checked %}checked{% endif %}>
+    <div class="ev-mock ev-mock--{{ t.hero_layout }}" style="--p:{{ t.color_primary }};--a:{{ t.color_accent }};
+      background:{% if t.hero_style == 'gradient' %}linear-gradient(135deg,{{ t.color_primary }}22,{{ t.color_accent }}33),{% endif %}{% if t.color_mode == 'dark' %}#111{% else %}#faf7f2{% endif %};
+      color:{% if t.color_mode == 'dark' %}#fff{% else %}#111{% endif %}">
+      <div class="ev-mock__bar"><span></span><span style="width:50px"></span></div>
+      {% if t.hero_layout != "cover" %}<span class="ev-mock__img" style="border-radius:{% if t.key == 'arch' %}99px 99px 4px 4px{% elif t.key == 'sunrise' %}46% 54% 42% 58%{% else %}2px{% endif %}"></span>{% endif %}
+      <div class="ev-mock__copy">
+      <div class="ev-mock__title" style="font-family:'{{ t.heading_font }}',serif;{% if t.key == 'sport' %}text-transform:uppercase;{% endif %}font-size:{% if t.hero_layout == "cover" or t.hero_layout == "framed" %}18px{% else %}15px{% endif %}">Benefiet&shy;avond</div>
+      <span class="ev-mock__btn" style="background:{{ t.color_primary }};{% if t.color_primary == '#ffd400' %}color:#111;{% endif %}border-radius:{% if t.button_style == 'pill' %}99px{% elif t.button_style == 'rounded' %}6px{% else %}0{% endif %}">Tickets</span>
+      </div>
+      
+    </div>
+    <div class="ev-theme__text"><strong>{{ t.label }}</strong>{{ t.description }}</div>
+  </label>
+  {% endfor %}
+</div>
+<p class="text-xs mt-3 text-base-500">{% trans "Choosing a theme fills in the colours, fonts and shapes below. You can still change them afterwards." %}</p>

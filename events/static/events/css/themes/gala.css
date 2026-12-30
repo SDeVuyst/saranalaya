@@ -1,0 +1,29 @@
+/* Gala: dark, gold, serif headings, thin ornamental lines, photo in a gold frame. */
+.theme-gala { --heading-weight: 600; --heading-spacing: 0; }
+.theme-gala.layout-cover .hero__inner, .theme-gala.layout-framed .hero__inner { text-align: center; justify-items: center; }
+.theme-gala.layout-cover .hero__subtitle { margin-inline: auto; }
+.theme-gala.layout-cover .hero__meta, .theme-gala.layout-cover .hero__actions { justify-content: center; }
+.theme-gala .hero__subtitle { font-style: italic; }
+.theme-gala .hero__eyebrow, .theme-gala .section__eyebrow { letter-spacing: .32em; color: var(--primary); }
+.theme-gala .hero__eyebrow i { display: none; }
+.theme-gala .hero__title::after, .theme-gala .section__title::after {
+  content: "✦"; display: block; font-size: 16px; color: var(--primary); margin-top: .6em;
+  background: linear-gradient(90deg, transparent, var(--primary) 40%, transparent 40%, transparent 60%, var(--primary) 60%, transparent) center / 220px 1px no-repeat;
+}
+.theme-gala.layout-split .hero__title::after, .theme-gala.layout-split-left .hero__title::after,
+.theme-gala .about .section__title::after, .theme-gala .location .section__title::after { background-position: left center; text-align: left; background-size: 120px 1px; text-indent: 52px; }
+.theme-gala .hero__title::after { animation: ev-rise .9s var(--ease) .6s both; }
+.theme-gala .section__title { font-style: italic; }
+.theme-gala .btn { letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+.theme-gala .btn--ghost { border-color: var(--primary); color: var(--primary); }
+.theme-gala .hero__aside { border-radius: 0; overflow: visible; outline: 1px solid var(--primary); outline-offset: 12px; margin: 12px; }
+.theme-gala .hero__aside img, .theme-gala .hero__aside video { position: absolute; inset: 0; }
+.theme-gala.layout-framed .hero__aside { width: calc(100% - 24px); }
+.theme-gala .ticket-card, .theme-gala .faq__item, .theme-gala .panel, .theme-gala .event-card { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.theme-gala .ticket-card { text-align: center; align-items: center; }
+.theme-gala .ticket-card__head { flex-direction: column; }
+.theme-gala .ticket-card__icon { background: transparent; border: 1px solid var(--primary); border-radius: 50%; }
+.theme-gala .ticket-card__price { color: var(--primary); }
+.theme-gala .ticket-card__list { text-align: left; }
+.theme-gala .about__media img, .theme-gala .location__map { outline: 1px solid var(--primary); outline-offset: 10px; }
+.theme-gala .hero__meta i { color: var(--primary); }

@@ -1,0 +1,25 @@
+<article class="ticket-card{% if ticket.is_sold_out %} ticket-card--soldout{% endif %}">
+  <header class="ticket-card__head">
+    {% if ticket.icon %}<span class="ticket-card__icon"><i class="bi bi-{{ ticket.icon }}"></i></span>{% endif %}
+    <div>
+      <h3 class="ticket-card__title">{{ ticket.title }}</h3>
+      {% if ticket.subtitle %}<p class="ticket-card__subtitle">{{ ticket.subtitle }}</p>{% endif %}
+    </div>
+  </header>
+  <p class="ticket-card__price">{% if ticket.is_free %}Gratis{% else %}<small>€</small>{{ ticket.price.amount|floatformat:"-2" }}{% endif %}</p>
+  {% if ticket.description %}<p class="ticket-card__desc">{{ ticket.description|linebreaksbr }}</p>{% endif %}
+  {% if ticket.benefit_lines %}
+  <ul class="ticket-card__list">
+    {% for text, included in ticket.benefit_lines %}
+    <li class="{% if not included %}is-excluded{% endif %}"><i class="bi bi-{% if included %}check-lg{% else %}x-lg{% endif %}"></i>{{ text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <footer class="ticket-card__foot">
+    {% if ticket.is_sold_out %}
+      <span class="btn btn--disabled btn--block">Uitverkocht</span>
+    {% elif event.sales_open %}
+      <a class="btn btn--primary btn--block" href="{% url 'events:checkout_tickets' event.slug %}?ticket={{ ticket.pk }}">Kies dit ticket</a>
+    {% endif %}
+  </footer>
+</article>

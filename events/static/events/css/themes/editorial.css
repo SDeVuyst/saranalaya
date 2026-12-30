@@ -1,0 +1,38 @@
+/* Editorial: white, huge type, split hero, ruled lines, numbered sections. */
+.theme-editorial { --heading-weight: 400; --heading-spacing: -0.03em; counter-reset: section; }
+.theme-editorial .hero { border-bottom: 1px solid var(--text); }
+.theme-editorial.layout-cover .hero { border-bottom: 0; }
+.theme-editorial .hero__inner { align-items: end; }
+.theme-editorial .hero__aside { border-radius: 0; }
+.theme-editorial .hero__title { font-size: clamp(52px, 9vw, 132px); line-height: .92; }
+.theme-editorial .hero__eyebrow { color: var(--accent); }
+.theme-editorial .hero__meta { border-top: 1px solid var(--border); padding-top: 18px; }
+.theme-editorial .section__head { animation: none; }
+.theme-editorial .section__head.reveal { clip-path: inset(0 100% 0 0); translate: none; transition: clip-path 1s cubic-bezier(.7, 0, .2, 1), opacity 1s; }
+.theme-editorial .section__head.reveal.is-in { clip-path: inset(0 0 0 0); }
+.theme-editorial .hero__meta i { color: var(--accent); }
+.theme-editorial .btn { text-transform: uppercase; letter-spacing: .1em; font-size: 13px; }
+.theme-editorial .site-nav.is-scrolled { box-shadow: 0 1px 0 var(--text); }
+.theme-editorial .section { border-bottom: 1px solid var(--border); }
+.theme-editorial .section--alt { background: var(--bg); }
+.theme-editorial .section__head { text-align: left; margin-left: 0; max-width: none; display: grid; grid-template-columns: 1fr 3fr; column-gap: 40px; border-top: 1px solid var(--text); padding-top: 20px; }
+.theme-editorial .section__head .section__lead { grid-column: 2; }
+.theme-editorial .section__eyebrow { counter-increment: section; color: var(--text); grid-row: span 2; }
+.theme-editorial .section__eyebrow::before { content: counter(section, decimal-leading-zero) " — "; color: var(--accent); }
+.theme-editorial .checkout .section__eyebrow::before, .theme-editorial .event-card .section__eyebrow::before { content: none; }
+.theme-editorial .checkout__head .section__eyebrow { grid-row: auto; }
+.theme-editorial .section__title { font-size: clamp(36px, 6vw, 72px); }
+.theme-editorial .ticket-grid { gap: 0; border-top: 1px solid var(--text); }
+.theme-editorial .ticket-card { border: 0; border-right: 1px solid var(--border); border-radius: 0; background: transparent; }
+.theme-editorial .ticket-card:last-child { border-right: 0; }
+.theme-editorial .ticket-card { transition: background .3s; }
+.theme-editorial .ticket-card:hover { transform: none; background: var(--bg-alt); }
+.theme-editorial .ticket-card__icon { background: transparent; color: var(--accent); width: auto; }
+.theme-editorial .ticket-card__price { font-size: 64px; }
+.theme-editorial .about__media img { aspect-ratio: 3 / 4; }
+.theme-editorial .faq__item { border-radius: 0; border-width: 0 0 1px; background: transparent; padding: 0; }
+@media (max-width: 860px) {
+  .theme-editorial .section__head { grid-template-columns: 1fr; }
+  .theme-editorial .section__head .section__lead { grid-column: 1; }
+  .theme-editorial .ticket-card { border-right: 0; border-bottom: 1px solid var(--border); }
+}

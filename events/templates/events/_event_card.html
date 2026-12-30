@@ -1,0 +1,10 @@
+{% load dutch_date %}
+<a class="event-card" href="{{ e.get_absolute_url }}" style="--card-color: {{ e.color_primary }}">
+  <img src="{{ e.image.url }}" alt="" loading="lazy">
+  <div class="event-card__body">
+    <p class="section__eyebrow">{{ e.start_date|dutch_date }}</p>
+    <h3>{{ e.title }}</h3>
+    {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+    <p class="event-card__meta"><i class="bi bi-geo-alt"></i> {{ e.location_short }}</p>
+  </div>
+</a>

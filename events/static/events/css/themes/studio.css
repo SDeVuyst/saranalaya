@@ -1,0 +1,25 @@
+/* Studio: crisp and modern, bright colours, photo with a hard offset block, mono-style labels. */
+.theme-studio { --heading-weight: 700; --heading-spacing: -0.04em; }
+.theme-studio.mode-light { --bg: #ffffff; --bg-alt: #f3f3f1; --surface: #ffffff; --text: #0d0d12; --muted: #5d5d66; --border: rgba(13, 13, 18, .14); }
+.theme-studio .hero__title { font-size: clamp(48px, 8.5vw, 124px); line-height: .9; }
+.theme-studio .hero__eyebrow, .theme-studio .section__eyebrow {
+  display: inline-block; justify-self: start; border: 1px solid currentColor; border-radius: 99px; padding: 5px 12px;
+  font-size: 12px; letter-spacing: .08em; color: var(--primary);
+}
+.theme-studio.layout-cover .hero__eyebrow { color: inherit; }
+.theme-studio.layout-framed .hero__eyebrow { justify-self: center; }
+.theme-studio .hero__aside { border-radius: calc(var(--radius-card) * .5); overflow: visible; margin: 0 18px 18px 0; animation-name: ev-rise; }
+.theme-studio .hero__aside::before { content: ""; position: absolute; inset: 18px -18px -18px 18px; background: var(--accent); border-radius: inherit; z-index: -1; animation: ev-studio-block .9s var(--ease) .5s both; }
+.theme-studio .hero__aside img, .theme-studio .hero__aside video { border-radius: inherit; position: relative; }
+.theme-studio .hero__aside--date { overflow: hidden; }
+@keyframes ev-studio-block { from { inset: 0; opacity: 0; } to { inset: 18px -18px -18px 18px; opacity: 1; } }
+.theme-studio .section__head { text-align: left; margin-left: 0; }
+.theme-studio .section--alt { background: var(--bg-alt); }
+.theme-studio .ticket-card { border-radius: calc(var(--radius-card) * .5); border-width: 2px; }
+.theme-studio .ticket-card:hover { transform: translate(-4px, -4px); box-shadow: 8px 8px 0 var(--primary); }
+.theme-studio .ticket-card { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s; }
+.theme-studio .ticket-card__icon { background: var(--primary); color: var(--on-primary); }
+.theme-studio .ticket-card__price { letter-spacing: -0.04em; }
+.theme-studio .faq__item { border-width: 2px; border-radius: calc(var(--radius-card) * .5); }
+.theme-studio .btn--primary:hover { box-shadow: 4px 4px 0 var(--text); transform: translate(-2px, -2px); }
+.theme-studio .about__media img { border-radius: calc(var(--radius-card) * .5); box-shadow: 14px 14px 0 var(--primary); }

@@ -1,0 +1,22 @@
+{% extends "events/checkout/base.html" %}
+
+{% block panel %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <p class="panel__intro">Je tickets worden naar dit e-mailadres gestuurd.</p>
+  <div class="form-grid">
+    {% for field in form %}
+    <label class="field{% if field.errors %} has-error{% endif %}">
+      <span>{{ field.label }}</span>
+      <input type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" value="{{ field.value|default:'' }}" required
+             autocomplete="{% if field.name == 'first_name' %}given-name{% elif field.name == 'last_name' %}family-name{% elif field.name == 'email' %}email{% else %}off{% endif %}">
+      {% for error in field.errors %}<small class="field__error">{{ error }}</small>{% endfor %}
+    </label>
+    {% endfor %}
+  </div>
+  <div class="panel__foot">
+    <a class="btn btn--ghost" href="{% url 'events:checkout_tickets' event.slug %}"><i class="bi bi-arrow-left"></i> Terug</a>
+    <button type="submit" class="btn btn--primary">Verder <i class="bi bi-arrow-right"></i></button>
+  </div>
+</form>
+{% endblock %}

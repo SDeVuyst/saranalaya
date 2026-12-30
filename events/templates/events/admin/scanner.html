@@ -1,0 +1,82 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'events/admin/admin.css' %}">{% endblock %}
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto flex flex-col gap-4">
+  <div class="bg-white border rounded shadow-sm p-4 dark:bg-base-900 dark:border-base-800 flex flex-col gap-4">
+    <label class="text-sm font-medium">{% trans "Only accept tickets for" %}
+      <select id="scan-event" class="mt-1 w-full border rounded px-3 py-2 bg-white dark:bg-base-900 dark:border-base-700">
+        <option value="">{% trans "All events" %}</option>
+        {% for e in events %}<option value="{{ e.pk }}" {% if forloop.first %}selected{% endif %}>{{ e.title }} · {{ e.start_date|date:"d/m/Y" }}</option>{% endfor %}
+      </select>
+    </label>
+    <div id="scan-status" class="ev-scan-status is-idle">{% trans "Scan a ticket" %}</div>
+    <p id="scan-detail" class="text-center text-sm text-base-500">&nbsp;</p>
+    <div id="reader"></div>
+    <div class="flex gap-2">
+      <input id="scan-manual" type="text" placeholder="{% trans 'Or paste / type the QR text (handheld scanner)' %}"
+             class="flex-grow border rounded px-3 py-2 bg-white dark:bg-base-900 dark:border-base-700">
+      <a id="scan-link" href="#" target="_blank" class="hidden px-3 py-2 rounded border dark:border-base-700 font-medium">{% trans "Open participant" %}</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(() => {
+  const endpoint = "{% url 'admin:events_event_check_in' %}";
+  const csrf = "{{ csrf_token }}";
+  const ok = new Audio("{% static 'events/audio/success.mp3' %}");
+  const bad = new Audio("{% static 'events/audio/failed.mp3' %}");
+  const status = document.getElementById("scan-status");
+  const detail = document.getElementById("scan-detail");
+  const link = document.getElementById("scan-link");
+  let busy = false;
+
+  function show(success, title, text, adminUrl) {
+    status.className = "ev-scan-status " + (success ? "is-ok" : "is-bad");
+    status.textContent = title;
+    detail.textContent = text || " ";
+    link.classList.toggle("hidden", !adminUrl);
+    if (adminUrl) link.href = adminUrl;
+    (success ? ok : bad).play().catch(() => {});
+  }
+
+  async function checkIn(qr) {
+    if (busy || !qr) return;
+    busy = true;
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ qr, event_id: document.getElementById("scan-event").value }),
+      });
+      const data = await response.json();
+      data.success
+        ? show(true, "{% trans 'Welcome!' %}", data.message, data.admin_url)
+        : show(false, "{% trans 'Not valid' %}", data.message, data.admin_url);
+    } catch (e) {
+      show(false, "{% trans 'Connection error' %}", e.message);
+    }
+    // Short pause so the same code isn't scanned twice in a row.
+    setTimeout(() => {
+      busy = false;
+      status.className = "ev-scan-status is-idle";
+      status.textContent = "{% trans 'Scan a ticket' %}";
+    }, 2000);
+  }
+
+  new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250, rememberLastUsedCamera: true }).render((text) => checkIn(text));
+
+  const manual = document.getElementById("scan-manual");
+  manual.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); checkIn(manual.value); manual.value = ""; }
+  });
+})();
+</script>
+{% endblock %}
