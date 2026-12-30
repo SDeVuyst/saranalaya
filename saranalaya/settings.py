@@ -346,11 +346,6 @@ UNFOLD = {
                         "link": reverse_lazy("admin:events_event_changelist"),
                     },
                     {
-                        "title": _("Tickets"),
-                        "icon": "confirmation_number",
-                        "link": reverse_lazy("admin:events_ticket_changelist"),
-                    },
-                    {
                         "title": _("Participants"),
                         "icon": "group",
                         "link": reverse_lazy("admin:events_participant_changelist"),

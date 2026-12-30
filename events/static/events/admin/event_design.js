@@ -42,3 +42,22 @@ document.addEventListener("DOMContentLoaded", () => {
     input(name)?.addEventListener("change", refreshPreview);
   }
 });
+
+// Checkout questions: the "Options" box only matters for a choice list.
+(function () {
+  function sync(select) {
+    const box = select.closest(".inline-related")?.querySelector('textarea[name$="-choices"]');
+    const row = box?.closest(".field-row, .form-row, [class*='field-choices']") || box?.parentElement?.parentElement;
+    if (row) row.style.display = select.value === "choice" ? "" : "none";
+  }
+  document.addEventListener("change", (e) => {
+    if (e.target.matches('select[name^="questions-"][name$="-kind"]')) sync(e.target);
+  });
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('select[name^="questions-"][name$="-kind"]').forEach(sync);
+  });
+  // New rows added with "Add another"
+  document.addEventListener("formset:added", (e) => {
+    e.target.querySelectorAll?.('select[name$="-kind"]').forEach(sync);
+  });
+})();

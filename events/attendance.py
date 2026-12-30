@@ -42,11 +42,18 @@ def check_in(raw, event_id=None):
     if participant.attended:
         reject(f"Dit ticket is al gebruikt ({participant}).")
 
+    message = f"{participant} · {participant.ticket.title}"
+    # Extras belong to the whole order: hand them out to the first person of the order who arrives.
+    if participant.payment and not participant.payment.participant_set.filter(attended=True).exists():
+        extras = ", ".join(str(e) for e in participant.payment.extras.select_related("extra"))
+        if extras:
+            message += f" · Geef ook mee: {extras}"
+
     participant.attended = True
     participant.save(update_fields=["attended"])
     return {
         "success": True,
-        "message": f"{participant} · {participant.ticket}",
+        "message": message,
         "event": str(participant.ticket.event),
         "admin_url": admin_url,
     }

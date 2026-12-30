@@ -1,0 +1,17 @@
+    <div class="qty-row{% if is_extra %} qty-row--extra{% endif %}{% if row.max < 1 %} is-disabled{% endif %}"{% if is_extra %} data-extra{% endif %} data-price="{{ row.ticket.price.amount|stringformat:'s' }}">
+      <div class="qty-row__info">
+        <strong>{% if row.ticket.icon %}<i class="bi bi-{{ row.ticket.icon }}"></i> {% endif %}{{ row.ticket.title }}</strong>
+        {% if row.ticket.subtitle %}<span>{{ row.ticket.subtitle }}</span>{% endif %}
+        {% if is_extra and row.ticket.description %}<span>{{ row.ticket.description }}</span>{% endif %}
+        <span class="qty-row__price">{% if row.ticket.is_free %}Gratis{% else %}€ {{ row.ticket.price.amount|floatformat:2 }}{% endif %}</span>
+      </div>
+      {% if row.max < 1 %}
+        <span class="badge">Uitverkocht</span>
+      {% else %}
+      <div class="stepper">
+        <button type="button" class="stepper__btn" data-step="-1" aria-label="Minder {{ row.ticket.title }}"><i class="bi bi-dash-lg"></i></button>
+        <input type="number" name="{{ prefix }}_{{ row.ticket.pk }}" value="{{ row.qty }}" min="0" max="{{ row.max }}" inputmode="numeric" aria-label="Aantal {{ row.ticket.title }}">
+        <button type="button" class="stepper__btn" data-step="1" aria-label="Meer {{ row.ticket.title }}"><i class="bi bi-plus-lg"></i></button>
+      </div>
+      {% endif %}
+    </div>

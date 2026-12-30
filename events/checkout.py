@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.urls import reverse
 
-from .models import DiscountCode, Event, Participant, Payment, PaymentStatus, Ticket
+from .models import DiscountCode, Event, OrderExtra, Participant, Payment, PaymentStatus, Question, Ticket
 from .payment import MollieClient
 
 STEPS = [(1, "Tickets", "events:checkout_tickets"), (2, "Gegevens", "events:checkout_details"), (3, "Overzicht", "events:checkout_overview")]
@@ -39,8 +39,12 @@ def clear_data(request, event):
     request.session.pop(_key(event), None)
 
 
-def get_quantities(data):
-    return {int(k): int(v) for k, v in data.get("quantities", {}).items() if int(v) > 0}
+def get_quantities(data, key="quantities"):
+    return {int(k): int(v) for k, v in data.get(key, {}).items() if int(v) > 0}
+
+
+def get_extras(data):
+    return get_quantities(data, "extras")
 
 
 def steps_context(current):
@@ -51,9 +55,13 @@ def available_tickets(event):
     return event.ticket_set.filter(disabled=False)
 
 
+def available_extras(event):
+    return event.extras.filter(disabled=False)
+
+
 # --- validation & pricing -----------------------------------------------------
 
-def validate_selection(event, quantities):
+def validate_selection(event, quantities, extras=None):
     if not event.sales_open:
         raise CheckoutError("De ticketverkoop voor dit evenement is gesloten.")
     if not quantities:
@@ -69,27 +77,39 @@ def validate_selection(event, quantities):
             raise CheckoutError("Ongeldig aantal tickets.")
         if qty > ticket.max_per_order:
             raise CheckoutError(f"Je kan maximaal {ticket.max_per_order} × {ticket.title} per bestelling kopen.")
-        if qty > ticket.remaining_tickets:
+        if ticket.remaining_tickets is not None and qty > ticket.remaining_tickets:
             raise CheckoutError(f"Er zijn nog maar {ticket.remaining_tickets} tickets '{ticket.title}' beschikbaar.")
         total += qty
 
     if total < 1:
         raise CheckoutError("Kies minstens één ticket.")
-    if total > event.remaining_tickets:
+    if event.remaining_tickets is not None and total > event.remaining_tickets:
         raise CheckoutError(f"Er zijn nog maar {event.remaining_tickets} tickets beschikbaar voor dit evenement.")
+
+    available = {e.pk: e for e in available_extras(event).filter(pk__in=extras or {})}
+    for extra_id, qty in (extras or {}).items():
+        extra = available.get(extra_id)
+        if extra is None:
+            raise CheckoutError("Eén of meer extra's zijn niet meer beschikbaar.")
+        if qty > extra.max_orderable:
+            raise CheckoutError(f"Je kan nog maximaal {extra.max_orderable} × {extra.title} bestellen.")
     return tickets
 
 
-def _lines(event, quantities):
-    tickets = Ticket.objects.filter(event=event, pk__in=quantities).order_by("order", "pk")
-    return [(t, quantities[t.pk], (quantities[t.pk] * t.price.amount).quantize(Decimal("0.01"))) for t in tickets]
+def _lines(event, quantities, extras=None):
+    """[(Ticket or Extra, quantity, amount)]: tickets first, then extras."""
+    items = list(Ticket.objects.filter(event=event, pk__in=quantities).order_by("order", "pk"))
+    chosen = extras or {}
+    extra_items = list(event.extras.filter(pk__in=chosen).order_by("order", "pk"))
+    qty = [quantities[t.pk] for t in items] + [chosen[e.pk] for e in extra_items]
+    return [(item, n, (n * item.price.amount).quantize(Decimal("0.01"))) for item, n in zip(items + extra_items, qty)]
 
 
-def subtotal(event, quantities):
-    return sum((amount for _t, _q, amount in _lines(event, quantities)), Decimal("0.00"))
+def subtotal(event, quantities, extras=None):
+    return sum((amount for _t, _q, amount in _lines(event, quantities, extras)), Decimal("0.00"))
 
 
-def validate_discount(code, event, quantities):
+def validate_discount(code, event, quantities, extras=None):
     """Returns (DiscountCode or None, discount amount)."""
     code = (code or "").strip()
     if not code:
@@ -105,39 +125,52 @@ def validate_discount(code, event, quantities):
     if event_ids and event.pk not in event_ids:
         raise CheckoutError("Deze kortingscode is niet geldig voor dit evenement.")
 
-    lines = _lines(event, quantities)
+    lines = _lines(event, quantities, extras)
     total = sum((amount for _t, _q, amount in lines), Decimal("0.00"))
     if discount.min_order_amount and total < discount.min_order_amount:
         raise CheckoutError(f"Deze kortingscode geldt vanaf een bestelling van €{discount.min_order_amount}.")
 
+    # A code limited to certain tickets only discounts those tickets, never the extras.
     ticket_ids = set(discount.tickets.values_list("pk", flat=True))
-    eligible = sum((amount for t, _q, amount in lines if not ticket_ids or t.pk in ticket_ids), Decimal("0.00"))
+    eligible = sum((amount for t, _q, amount in lines
+                    if not ticket_ids or (isinstance(t, Ticket) and t.pk in ticket_ids)), Decimal("0.00"))
     if ticket_ids and not eligible:
         raise CheckoutError("Deze kortingscode is niet geldig voor de gekozen tickets.")
 
     return discount, discount.calculate_discount(eligible)
 
 
-def price_breakdown(event, quantities, discount=None, discount_amount=Decimal("0")):
-    rows = [{"label": f"{qty}× {t.title}", "amount": amount} for t, qty, amount in _lines(event, quantities)]
+def price_breakdown(event, quantities, discount=None, discount_amount=Decimal("0"), extras=None):
+    rows = [{"label": f"{qty}× {t.title}", "amount": amount} for t, qty, amount in _lines(event, quantities, extras)]
     sub = sum((r["amount"] for r in rows), Decimal("0.00"))
     if discount and discount_amount > 0:
         rows.append({"label": f"Korting ({discount.code})", "amount": -discount_amount, "is_discount": True})
     return rows, sub, max(sub - discount_amount, Decimal("0.00"))
 
 
+def answer_list(event, answers):
+    """Session answers {question pk: value} -> [[question, readable answer]] in question order."""
+    result = []
+    for q in event.questions.all():
+        value = (answers or {}).get(str(q.pk))
+        if q.kind == Question.CHECKBOX:
+            value = "Ja" if value else "Nee"
+        result.append([q.label, value or ""])
+    return result
+
+
 # --- finalize -----------------------------------------------------------------
 
 def finalize(request, event, data):
     """Create payment + participants and return (payment, url to send the buyer to)."""
-    quantities = get_quantities(data)
+    quantities, extras = get_quantities(data), get_extras(data)
 
     with transaction.atomic():
         # Lock the event row so two buyers can't both take the last seats.
         Event.objects.select_for_update().get(pk=event.pk)
-        validate_selection(event, quantities)
-        discount, discount_amount = validate_discount(data.get("discount_code"), event, quantities)
-        sub = subtotal(event, quantities)
+        validate_selection(event, quantities, extras)
+        discount, discount_amount = validate_discount(data.get("discount_code"), event, quantities, extras)
+        sub = subtotal(event, quantities, extras)
         total = max(sub - discount_amount, Decimal("0.00"))
 
         payment = Payment.objects.create(
@@ -149,7 +182,10 @@ def finalize(request, event, data):
             subtotal=sub,
             discount_amount=discount_amount,
             discount_code=discount,
+            answers=answer_list(event, data.get("answers")),
         )
+        for extra in event.extras.filter(pk__in=extras):
+            OrderExtra.objects.create(payment=payment, extra=extra, quantity=extras[extra.pk], unit_price=extra.price.amount)
         for ticket_id, qty in quantities.items():
             for _ in range(qty):
                 Participant.objects.create(first_name=data["first_name"], last_name=data["last_name"],

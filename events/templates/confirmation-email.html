@@ -277,6 +277,8 @@ table, td { color: #000000; } #u_body a { color: #0000ee; text-decoration: under
   <div style="font-size: 14px; color: #333333; line-height: 140%; text-align: left; word-wrap: break-word;">
     <p style="font-size: 14px; line-height: 140%;"><strong>Locatie :  </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{{ event.location_short }}</span> </p>
     <p style="font-size: 14px; line-height: 140%;"><strong>Tickets : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{% for ticket, qty in lines %}{{ qty }}× {{ ticket.title }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></p>
+    {% if extras %}<p style="font-size: 14px; line-height: 140%;"><strong>Extra's : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{{ extras|join:", " }} (krijg je bij aankomst)</span></p>{% endif %}
+    {% for question, answer in payment.answers %}{% if answer %}<p style="font-size: 14px; line-height: 140%;"><strong>{{ question }} : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">{{ answer }}</span></p>{% endif %}{% endfor %}
     {% if payment.discount_code %}<p style="font-size: 14px; line-height: 140%;"><strong>Korting : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">€ {{ payment.discount_amount }} ({{ payment.discount_code }})</span></p>{% endif %}
     <p style="font-size: 14px; line-height: 140%;"><strong>Totaal : </strong><span style="color: #828080; font-size: 14px; line-height: 19.6px;">€ {{ payment.amount.amount|floatformat:2 }}</span></p>
   </div>

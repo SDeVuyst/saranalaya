@@ -40,7 +40,7 @@
         <div>
           <div class="flex justify-between text-sm mb-1">
             <span class="font-medium">{{ row.ticket.title }}{% if row.ticket.disabled %} <span class="text-base-500">({% trans "hidden" %})</span>{% endif %}</span>
-            <span>{{ row.sold }} / {{ row.ticket.max_participants }} · € {{ row.ticket.price.amount }}</span>
+            <span>{{ row.sold }}{% if row.ticket.max_participants %} / {{ row.ticket.max_participants }}{% endif %} · € {{ row.ticket.price.amount }}</span>
           </div>
           <div class="ev-progress"><div style="width:{{ row.pct }}%"></div></div>
         </div>
@@ -48,9 +48,15 @@
         <p class="text-base-500">{% trans "No tickets yet." %}</p>
         {% endfor %}
         <div>
-          <div class="flex justify-between text-sm mb-1 font-semibold"><span>{% trans "Total event" %}</span><span>{{ summary.sold }} / {{ summary.max }}</span></div>
+          <div class="flex justify-between text-sm mb-1 font-semibold"><span>{% trans "Total event" %}</span><span>{{ summary.sold }}{% if summary.max %} / {{ summary.max }}{% endif %}</span></div>
           <div class="ev-progress"><div style="width:{{ summary.pct }}%"></div></div>
         </div>
+        {% for row in extra_stats %}
+        <div class="flex justify-between text-sm{% if forloop.first %} pt-4 border-t dark:border-base-800{% endif %}">
+          <span class="font-medium">{{ row.extra.title }} <span class="text-base-500">({% trans "extra" %})</span></span>
+          <span>{{ row.sold }}{% if row.extra.stock %} / {{ row.extra.stock }}{% endif %} · € {{ row.extra.price.amount }}</span>
+        </div>
+        {% endfor %}
       </div>
     {% endcomponent %}
 

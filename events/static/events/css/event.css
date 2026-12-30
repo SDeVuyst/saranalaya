@@ -271,15 +271,26 @@ h1, h2, h3 {
 .form-grid .field:nth-child(n+3) { grid-column: 1 / -1; }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
 .field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-.field input {
+.field input, .field select, .field textarea {
   width: 100%; padding: 13px 15px; font: 400 16px var(--font-body); color: var(--text);
   background: var(--bg); border: 1px solid var(--border); border-radius: min(var(--radius-btn), 12px);
 }
-.field input { transition: border-color .2s, outline-color .2s; outline: 2px solid transparent; outline-offset: 1px; }
-.field input:focus { outline-color: var(--primary); }
-.field.has-error input { animation: ev-shake .4s; }
-.field.has-error input { border-color: #ef4444; }
+.field :is(input, select, textarea) { transition: border-color .2s, outline-color .2s; outline: 2px solid transparent; outline-offset: 1px; }
+.field :is(input, select, textarea):focus { outline-color: var(--primary); }
+.field.has-error :is(input, select, textarea) { animation: ev-shake .4s; border-color: #ef4444; }
+.field textarea { resize: vertical; min-height: 90px; }
 .field__error { color: #ef4444; font-weight: 500; }
+.field__help { color: var(--muted); font-weight: 400; }
+.field--check { grid-template-columns: auto 1fr; align-items: start; column-gap: 12px; cursor: pointer; }
+.field--check input { width: 20px; height: 20px; padding: 0; margin: 1px 0 0; accent-color: var(--primary); }
+.field--check small { grid-column: 2; }
+.questions { display: grid; gap: 18px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+.questions__title, .qty-extras__title { font: var(--heading-weight) 20px/1.2 var(--font-heading); margin: 0; }
+.qty-extras { margin-top: 28px; }
+.qty-extras__intro { color: var(--muted); font-size: 14px; margin: 4px 0 14px; }
+.summary__answers { display: grid; gap: 10px; margin: 0; padding: 16px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.summary__answers dt { color: var(--muted); }
+.summary__answers dd { margin: 0; font-weight: 600; }
 
 .summary__who { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .summary__who > i { font-size: 32px; color: var(--primary); }

@@ -17,3 +17,13 @@
   [x-data^="{openTab"] > ul{flex-wrap:wrap;gap:.5rem 1.5rem}
 }
 fieldset.module{min-width:0}
+
+/* Event form: one tab row (Unfold's own two rows are hidden) */
+.model-event.change-form #content > div:first-child > ul:first-child { display: none; }
+.ev-tabs { display: flex; gap: .25rem 1.75rem; overflow-x: auto; margin-bottom: 1.5rem; border-bottom: 1px solid rgb(var(--color-base-200)); scrollbar-width: thin; }
+.dark .ev-tabs { border-color: rgb(var(--color-base-800)); }
+.ev-tabs a { flex: none; display: flex; align-items: center; gap: .4rem; padding: .85rem 0; margin-bottom: -1px; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ev-tabs a:hover { color: rgb(var(--color-primary-600)); }
+.ev-tabs a.is-active { color: rgb(var(--color-primary-600)); border-color: rgb(var(--color-primary-600)); font-weight: 600; }
+.ev-tabs__count { font-size: .7rem; line-height: 1; padding: .2rem .4rem; border-radius: 99px; background: rgb(var(--color-base-100)); color: rgb(var(--color-base-500)); }
+.dark .ev-tabs__count { background: rgb(var(--color-base-800)); }

@@ -10,6 +10,12 @@
       <a href="{% url 'events:checkout_details' event.slug %}">Wijzig</a>
     </div>
 
+    {% if answers %}
+    <dl class="summary__answers">
+      {% for question, answer in answers %}<div><dt>{{ question }}</dt><dd>{{ answer|linebreaksbr }}</dd></div>{% endfor %}
+    </dl>
+    {% endif %}
+
     <table class="summary__table">
       {% for row in rows %}
       <tr class="{% if row.is_discount %}is-discount{% endif %}"><td>{{ row.label }}</td><td>€ {{ row.amount|floatformat:2 }}</td></tr>

@@ -46,6 +46,11 @@ class PaymentStatus:
     SEAT_TAKEN = Q(payment__isnull=True) | Q(payment__status__in=[PAID, OPEN])
 
 
+def _remaining(limit, used):
+    """None = unlimited."""
+    return None if limit is None else max(limit - used, 0)
+
+
 class EventStatus:
     DRAFT = "draft"
     PUBLISHED = "published"
@@ -83,7 +88,8 @@ class Event(models.Model):
     enable_selling = models.BooleanField(verbose_name=_("Enable Selling"), default=True)
     sales_start = models.DateTimeField(blank=True, null=True, verbose_name=_("Sales start"), help_text=_("Empty = immediately."))
     sales_end = models.DateTimeField(blank=True, null=True, verbose_name=_("Sales end"), help_text=_("Empty = until the event starts."))
-    max_participants = models.PositiveIntegerField(verbose_name=_("Max Participants"))
+    max_participants = models.PositiveIntegerField(null=True, blank=True, verbose_name=_("Max Participants"),
+                                                   help_text=_("Empty = unlimited."))
 
     # Content
     description = RichTextField(verbose_name=_("Description"))
@@ -133,12 +139,12 @@ class Event(models.Model):
 
     @property
     def remaining_tickets(self):
-        return max(self.max_participants - self.participants_count, 0)
+        return _remaining(self.max_participants, self.participants_count)
 
     @property
     def is_sold_out(self):
         tickets = [t for t in self.ticket_set.all() if not t.disabled]
-        return self.remaining_tickets <= 0 or not tickets or all(t.is_sold_out for t in tickets)
+        return self.remaining_tickets == 0 or not tickets or all(t.is_sold_out for t in tickets)
 
     @property
     def sales_open(self):
@@ -169,6 +175,9 @@ class EventPhoto(models.Model):
         verbose_name = _("Photo")
         verbose_name_plural = _("Gallery")
 
+    def __str__(self):
+        return self.caption or self.image.name.rsplit("/", 1)[-1]
+
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="photos")
     image = models.ImageField(upload_to="events/gallery", verbose_name=_("Image"))
     caption = models.CharField(max_length=200, blank=True, verbose_name=_("Caption"))
@@ -180,6 +189,9 @@ class EventFAQ(models.Model):
         ordering = ("order", "pk")
         verbose_name = _("Question")
         verbose_name_plural = _("FAQ")
+
+    def __str__(self):
+        return self.question
 
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="faqs")
     question = models.CharField(max_length=200, verbose_name=_("Question"))
@@ -194,7 +206,8 @@ class Ticket(models.Model):
         verbose_name_plural = _("Tickets")
 
     def __str__(self) -> str:
-        return self.title
+        # The event is in the name so dropdowns in the admin are clear.
+        return f"{self.title} ({self.event})"
 
     title = models.CharField(max_length=100, verbose_name=_("Title"))
     subtitle = models.CharField(max_length=100, blank=True, verbose_name=_("Subtitle"))
@@ -203,7 +216,8 @@ class Ticket(models.Model):
     description = models.TextField(blank=True, verbose_name=_("Description"))
     benefits = models.TextField(blank=True, verbose_name=_("Included"), help_text=_("One per line. Start a line with '-' for something that is not included."))
     price = MoneyField(verbose_name=_("Price"), default_currency="EUR", max_digits=10, decimal_places=2, help_text=_("0 = free ticket."))
-    max_participants = models.PositiveIntegerField(verbose_name=_("Max Participants"))
+    max_participants = models.PositiveIntegerField(null=True, blank=True, verbose_name=_("Max Participants"),
+                                                   help_text=_("Empty = unlimited."))
     max_per_order = models.PositiveSmallIntegerField(default=10, validators=[MinValueValidator(1)], verbose_name=_("Max per order"))
     access_start = models.DateTimeField(blank=True, null=True, verbose_name=_("Access from"), help_text=_("Printed on the ticket. Empty = event start."))
     access_end = models.DateTimeField(blank=True, null=True, verbose_name=_("Access until"), help_text=_("Printed on the ticket. Empty = event end."))
@@ -223,15 +237,15 @@ class Ticket(models.Model):
 
     @property
     def remaining_tickets(self):
-        return max(self.max_participants - self.participants_count, 0)
+        return _remaining(self.max_participants, self.participants_count)
 
     @property
     def is_sold_out(self):
-        return self.remaining_tickets <= 0
+        return self.remaining_tickets == 0
 
     @property
     def max_orderable(self):
-        return min(self.remaining_tickets, self.max_per_order, self.event.remaining_tickets)
+        return min(n for n in (self.remaining_tickets, self.max_per_order, self.event.remaining_tickets) if n is not None)
 
     @property
     def benefit_lines(self):
@@ -242,6 +256,74 @@ class Ticket(models.Model):
     @property
     def access_period(self):
         return self.access_start or self.event.start_date, self.access_end or self.event.end_date
+
+
+class Extra(models.Model):
+    """Something extra to buy with a ticket (drink tokens, a t-shirt, ...). Not an entrance ticket: no QR code."""
+
+    class Meta:
+        ordering = ("order", "pk")
+        verbose_name = _("Extra")
+        verbose_name_plural = _("Extras")
+
+    def __str__(self):
+        return self.title
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="extras", verbose_name=_("Event"))
+    title = models.CharField(max_length=100, verbose_name=_("Title"))
+    description = models.CharField(max_length=200, blank=True, verbose_name=_("Description"))
+    icon = models.CharField(max_length=40, blank=True, default="cup-straw", verbose_name=_("Icon"),
+                            help_text=_("Bootstrap icon name, see icons.getbootstrap.com (e.g. cup-straw, gift, tag)."))
+    price = MoneyField(verbose_name=_("Price"), default_currency="EUR", max_digits=10, decimal_places=2)
+    stock = models.PositiveIntegerField(null=True, blank=True, verbose_name=_("Stock"), help_text=_("Empty = unlimited."))
+    max_per_order = models.PositiveSmallIntegerField(default=20, validators=[MinValueValidator(1)], verbose_name=_("Max per order"))
+    disabled = models.BooleanField(default=False, verbose_name=_("Hidden / not for sale"))
+    order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Order"))
+
+    history = HistoricalRecords(verbose_name=_("History"))
+
+    @property
+    def sold_count(self):
+        taken = self.orderextra_set.filter(payment__status__in=[PaymentStatus.PAID, PaymentStatus.OPEN])
+        return taken.aggregate(n=models.Sum("quantity"))["n"] or 0
+
+    @property
+    def max_orderable(self):
+        remaining = _remaining(self.stock, self.sold_count)
+        return self.max_per_order if remaining is None else min(remaining, self.max_per_order)
+
+
+class Question(models.Model):
+    """An extra question in the checkout. Answered once per order."""
+
+    TEXT, TEXTAREA, CHOICE, CHECKBOX = "text", "textarea", "choice", "checkbox"
+    KIND_CHOICES = [(TEXT, _("Short answer")), (TEXTAREA, _("Long answer")), (CHOICE, _("Choice list")),
+                    (CHECKBOX, _("Checkbox (yes/no)"))]
+
+    class Meta:
+        ordering = ("order", "pk")
+        verbose_name = _("Checkout question")
+        verbose_name_plural = _("Checkout questions")
+
+    def __str__(self):
+        return self.label
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="questions", verbose_name=_("Event"))
+    label = models.CharField(max_length=200, verbose_name=_("Question"))
+    help_text = models.CharField(max_length=200, blank=True, verbose_name=_("Explanation"))
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=TEXT, verbose_name=_("Answer type"))
+    choices = models.TextField(blank=True, verbose_name=_("Options"), help_text=_("One per line. Only for a choice list."))
+    required = models.BooleanField(default=False, verbose_name=_("Required"))
+    order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Order"))
+
+    @property
+    def choice_list(self):
+        return [line.strip() for line in self.choices.splitlines() if line.strip()]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.kind == self.CHOICE and len(self.choice_list) < 2:
+            raise ValidationError({"choices": _("Give at least two options for a choice list.")})
 
 
 class DiscountType:
@@ -319,6 +401,8 @@ class Payment(models.Model):
     discount_code = models.ForeignKey(DiscountCode, on_delete=models.SET_NULL, null=True, blank=True,
                                       related_name="payments", verbose_name=_("Discount code"))
     created_at = models.DateTimeField(default=timezone.now, verbose_name=_("Created"))
+    # [[question, answer], ...] copied at checkout, so editing a question later doesn't change old answers.
+    answers = models.JSONField(default=list, blank=True, verbose_name=_("Answers"))
 
     history = HistoricalRecords(verbose_name=_("History"))
 
@@ -359,6 +443,7 @@ class Payment(models.Model):
                 "participant": participant,
                 "payment": self,
                 "lines": lines.items(),
+                "extras": self.extras.select_related("extra"),
                 "event_url": f"{settings.EVENTS_SITE_URL}{event.get_absolute_url()}",
             })
 
@@ -377,6 +462,20 @@ class Payment(models.Model):
         helpers.attach_image(email, "mail")
 
         email.send()
+
+
+class OrderExtra(models.Model):
+    class Meta:
+        verbose_name = _("Extra")
+        verbose_name_plural = _("Extras")
+
+    def __str__(self):
+        return f"{self.quantity}× {self.extra.title}"
+
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="extras", verbose_name=_("Payment"))
+    extra = models.ForeignKey(Extra, on_delete=models.RESTRICT, verbose_name=_("Extra"))
+    quantity = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)], verbose_name=_("Quantity"))
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name=_("Unit price"))
 
 
 class Participant(models.Model):

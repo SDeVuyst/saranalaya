@@ -1875,6 +1875,82 @@ msgstr ""
 msgid "Only for the full background layout."
 msgstr "Enkel bij de indeling 'Volledige achtergrond'."
 
+msgid "Extra"
+msgstr "Extra"
+
+msgid "Extras"
+msgstr "Extra's"
+
+msgid ""
+"Bootstrap icon name, see icons.getbootstrap.com (e.g. cup-straw, gift, tag)."
+msgstr ""
+"Naam van een Bootstrap-icoon, zie icons.getbootstrap.com (bv. cup-straw, "
+"gift, tag)."
+
+msgid "Stock"
+msgstr "Voorraad"
+
+msgid "Short answer"
+msgstr "Kort antwoord"
+
+msgid "Long answer"
+msgstr "Lang antwoord"
+
+msgid "Choice list"
+msgstr "Keuzelijst"
+
+msgid "Checkbox (yes/no)"
+msgstr "Vinkje (ja/nee)"
+
+msgid "Checkout question"
+msgstr "Vraag bij bestellen"
+
+msgid "Checkout questions"
+msgstr "Vragen bij bestellen"
+
+msgid "Explanation"
+msgstr "Uitleg"
+
+msgid "Answer type"
+msgstr "Soort antwoord"
+
+msgid "Options"
+msgstr "Opties"
+
+msgid "One per line. Only for a choice list."
+msgstr "Eén per lijn. Enkel voor een keuzelijst."
+
+msgid "Required"
+msgstr "Verplicht"
+
+msgid "Give at least two options for a choice list."
+msgstr "Geef minstens twee opties voor een keuzelijst."
+
+msgid "Answers"
+msgstr "Antwoorden"
+
+msgid "Quantity"
+msgstr "Aantal"
+
+msgid "Unit price"
+msgstr "Prijs per stuk"
+
+msgid "sold"
+msgstr "verkocht"
+
+msgid "Unlimited"
+msgstr "Onbeperkt"
+
+msgid "Order and payment"
+msgstr "Bestelling en betaling"
+
+#, python-format
+msgid "Participants: %(event)s"
+msgstr "Deelnemers: %(event)s"
+
+msgid "extra"
+msgstr "extra"
+
 #~ msgid "Mark as read"
 #~ msgstr "Markeer als gelezen"
 

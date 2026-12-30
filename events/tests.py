@@ -11,7 +11,8 @@ from django.utils import timezone, translation
 
 from . import checkout, themes
 from .attendance import AttendanceError, check_in
-from .models import DiscountCode, DiscountType, Event, EventFAQ, Participant, Payment, PaymentStatus, Ticket
+from .models import (DiscountCode, DiscountType, Event, EventFAQ, Extra, OrderExtra, Participant, Payment, PaymentStatus,
+                     Question, Ticket)
 from .views import preview_token
 
 EVENTS_HOST = {"HTTP_HOST": "vanakaam.be"}
@@ -55,6 +56,26 @@ class SelectionTests(TestCase):
                                          for _ in range(7)])
         with self.assertRaisesMessage(checkout.CheckoutError, "nog maar 1"):
             checkout.validate_selection(self.event, {self.ticket.pk: 2})
+
+    def test_unlimited_when_no_maximum(self):
+        Event.objects.filter(pk=self.event.pk).update(max_participants=None)
+        Ticket.objects.filter(pk=self.ticket.pk).update(max_participants=None)
+        self.event.refresh_from_db()
+        ticket = Ticket.objects.get(pk=self.ticket.pk)
+        Participant.objects.bulk_create([Participant(first_name="x", last_name="y", mail="x@y.be", ticket=ticket)
+                                         for _ in range(30)])
+        self.assertIsNone(ticket.remaining_tickets)
+        self.assertFalse(ticket.is_sold_out or self.event.is_sold_out)
+        self.assertEqual(ticket.max_orderable, 5)
+        checkout.validate_selection(self.event, {ticket.pk: 5})
+
+    def test_extras_need_a_ticket_and_respect_stock(self):
+        extra = Extra.objects.create(event=self.event, title="Drankjeton", price=Decimal("2"), stock=3)
+        with self.assertRaises(checkout.CheckoutError):
+            checkout.validate_selection(self.event, {}, {extra.pk: 1})
+        with self.assertRaisesMessage(checkout.CheckoutError, "maximaal 3"):
+            checkout.validate_selection(self.event, {self.ticket.pk: 1}, {extra.pk: 4})
+        checkout.validate_selection(self.event, {self.ticket.pk: 1}, {extra.pk: 3})
 
     def test_event_limit_counts_across_tickets(self):
         other = make_ticket(self.event, title="Kind", max_participants=8)
@@ -190,6 +211,33 @@ class CheckoutFlowTests(TestCase):
         self.assertRedirects(response, reverse("events:checkout_tickets", args=[self.event.slug], urlconf="events.urls"),
                              fetch_redirect_response=False)
 
+    @patch("events.checkout.MollieClient")
+    def test_extras_and_questions(self, checkout_mollie):
+        checkout_mollie.return_value.create_mollie_payment.return_value = SimpleNamespace(id="tr_2", checkout_url="https://mollie.test/pay")
+        extra = Extra.objects.create(event=self.event, title="Drankjeton", price=Decimal("2"))
+        menu = Question.objects.create(event=self.event, label="Menu", kind=Question.CHOICE, choices="Vlees\nVegetarisch", required=True)
+        news = Question.objects.create(event=self.event, label="Nieuwsbrief", kind=Question.CHECKBOX)
+        url = lambda name: reverse(f"events:{name}", args=[self.event.slug], urlconf="events.urls")  # noqa: E731
+
+        page = self.client.get(url("checkout_tickets"), **EVENTS_HOST)
+        self.assertContains(page, f'name="extra_{extra.pk}"')
+        self.client.post(url("checkout_tickets"), {f"ticket_{self.ticket.pk}": 1, f"extra_{extra.pk}": 3}, **EVENTS_HOST)
+        details = buyer() | {"email_confirm": buyer()["email"]}
+        response = self.client.post(url("checkout_details"), details, **EVENTS_HOST)
+        self.assertContains(response, "Menu")
+        self.assertEqual(response.status_code, 200)  # required question missing
+        self.client.post(url("checkout_details"), details | {f"q_{menu.pk}": "Vegetarisch", f"q_{news.pk}": "on"}, **EVENTS_HOST)
+        overview = self.client.get(url("checkout_overview"), **EVENTS_HOST)
+        self.assertContains(overview, "3× Drankjeton")
+        self.assertContains(overview, "Vegetarisch")
+
+        self.client.post(url("checkout_overview"), {"discount_code": ""}, **EVENTS_HOST)
+        payment = Payment.objects.get()
+        self.assertEqual(payment.amount.amount, Decimal("26"))
+        self.assertEqual(payment.answers, [["Menu", "Vegetarisch"], ["Nieuwsbrief", "Ja"]])
+        self.assertEqual(str(OrderExtra.objects.get(payment=payment)), "3× Drankjeton")
+        self.assertEqual(payment.participant_set.count(), 1)
+
     def test_mismatched_email(self):
         self.client.post(reverse("events:checkout_tickets", args=[self.event.slug], urlconf="events.urls"),
                          {f"ticket_{self.ticket.pk}": 1}, **EVENTS_HOST)
@@ -271,6 +319,13 @@ class CheckInTests(TestCase):
         with self.assertRaisesMessage(AttendanceError, "niet betaald"):
             check_in(self.participant.qr_payload)
 
+    def test_extras_given_to_first_arrival(self):
+        extra = Extra.objects.create(event=self.event, title="Drankjeton", price=Decimal("2"))
+        OrderExtra.objects.create(payment=self.payment, extra=extra, quantity=10, unit_price=2)
+        second = Participant.objects.create(first_name="B", last_name="P", mail="a@b.be", ticket=self.ticket, payment=self.payment)
+        self.assertIn("Geef ook mee: 10× Drankjeton", check_in(self.participant.qr_payload)["message"])
+        self.assertNotIn("Drankjeton", check_in(second.qr_payload)["message"])
+
     def test_pdf_has_all_tickets(self):
         Participant.objects.create(first_name="B", last_name="P", mail="a@b.be", ticket=self.ticket, payment=self.payment)
         self.assertTrue(self.payment.generate_ticket(for_email=True).getvalue().startswith(b"%PDF"))
@@ -295,12 +350,22 @@ class AdminTests(TestCase):
             reverse("admin:events_event_scanner"),
             reverse("admin:events_participant_changelist"),
             reverse("admin:events_payment_changelist"),
-            reverse("admin:events_ticket_changelist"),
+            reverse("admin:events_participant_change", args=[self.participant.pk]),
+            reverse("admin:events_payment_change", args=[self.participant.payment.pk]),
+            reverse("admin:events_participant_changelist") + f"?ticket__event__id__exact={self.event.pk}",
             reverse("admin:events_discountcode_changelist"),
             reverse("admin:events_discountcode_add"),
         ]
         for url in urls:
             self.assertEqual(self.client.get(url, **ADMIN_HOST).status_code, 200, url)
+
+    def test_event_form_has_one_tab_row(self):
+        self.client.force_login(self.user)
+        with translation.override("nl"):
+            response = self.client.get(reverse("admin:events_event_change", args=[self.event.pk]), **ADMIN_HOST)
+        for tab in ("Algemeen", "Verkoop", "Tickets", "Extra&#x27;s", "Vragen bij bestellen", "Inhoud", "FAQ", "Galerij", "Ontwerp"):
+            self.assertContains(response, tab)
+        self.assertContains(response, 'class="ev-tabs"', count=1)
 
     def test_check_in_endpoint_requires_staff(self):
         with translation.override("nl"):

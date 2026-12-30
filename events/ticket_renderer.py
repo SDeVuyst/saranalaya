@@ -142,7 +142,7 @@ def _estimate_ticket_height(event, ticket, text_width):
 
     field_blocks = [
         _format_access_period(ticket),
-        str(ticket),
+        ticket.title,
         strip_tags(event.location_short),
     ]
     field_height = 0
@@ -202,7 +202,7 @@ def _draw_ticket_strip(p, x, y_top, width, event, ticket, qr_image):
         x,
         field_y,
         "Ticket",
-        str(ticket),
+        ticket.title,
         text_width,
     )
     left_bottom = _draw_label_value_block(

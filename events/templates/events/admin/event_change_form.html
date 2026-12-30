@@ -1,0 +1,18 @@
+{% extends "admin/change_form.html" %}
+{% comment %}One tab row for the whole event form: Unfold puts the inline tabs and the fieldset tabs on two rows.{% endcomment %}
+
+{% block field_sets %}
+  {% for fieldset in adminform %}
+  <div data-tab="{{ fieldset.name|slugify }}" x-show="activeTab == '{{ fieldset.name|slugify }}'">
+    {% include "admin/includes/fieldset.html" with stacked=1 %}
+  </div>
+  {% endfor %}
+{% endblock %}
+
+{% block inline_field_sets %}
+  {% for inline_admin_formset in inline_admin_formsets %}
+  <div data-tab="{{ inline_admin_formset.opts.verbose_name|slugify }}">
+    {% include inline_admin_formset.opts.template %}
+  </div>
+  {% endfor %}
+{% endblock %}

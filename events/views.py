@@ -11,7 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from . import checkout
-from .models import Event, EventStatus, Payment, PaymentStatus
+from .models import Event, EventStatus, Payment, PaymentStatus, Question
 from .payment import MollieClient
 
 logger = logging.getLogger(__name__)
@@ -93,6 +93,27 @@ class DetailsForm(forms.Form):
     email = forms.EmailField(label="E-mailadres")
     email_confirm = forms.EmailField(label="Bevestig e-mailadres")
 
+    def __init__(self, *args, questions=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        for q in questions:
+            kwargs = {"label": q.label, "help_text": q.help_text, "required": q.required}
+            if q.kind == Question.CHOICE:
+                field = forms.ChoiceField(choices=[("", "Maak een keuze")] + [(c, c) for c in q.choice_list], **kwargs)
+            elif q.kind == Question.CHECKBOX:
+                field = forms.BooleanField(**kwargs)
+            elif q.kind == Question.TEXTAREA:
+                field = forms.CharField(max_length=2000, widget=forms.Textarea, **kwargs)
+            else:
+                field = forms.CharField(max_length=200, **kwargs)
+            field.question = q
+            self.fields[f"q_{q.pk}"] = field
+
+    def question_fields(self):
+        return [f for f in self if hasattr(f.field, "question")]
+
+    def contact_fields(self):
+        return [f for f in self if not hasattr(f.field, "question")]
+
     def clean(self):
         data = super().clean()
         if data.get("email") and data.get("email_confirm") and data["email"].lower() != data["email_confirm"].lower():
@@ -111,20 +132,26 @@ def checkout_tickets(request, slug):
 
     data = checkout.get_data(request, event)
     tickets = list(checkout.available_tickets(event))
+    extras = list(checkout.available_extras(event))
     error = None
 
-    if request.method == "POST":
-        quantities = {}
-        for ticket in tickets:
+    def posted(prefix, items):
+        result = {}
+        for item in items:
             try:
-                qty = int(request.POST.get(f"ticket_{ticket.pk}") or 0)
+                qty = int(request.POST.get(f"{prefix}_{item.pk}") or 0)
             except ValueError:
                 qty = 0
             if qty > 0:
-                quantities[ticket.pk] = qty
+                result[item.pk] = qty
+        return result
+
+    if request.method == "POST":
+        quantities, chosen_extras = posted("ticket", tickets), posted("extra", extras)
         try:
-            checkout.validate_selection(event, quantities)
+            checkout.validate_selection(event, quantities, chosen_extras)
             data["quantities"] = {str(k): v for k, v in quantities.items()}
+            data["extras"] = {str(k): v for k, v in chosen_extras.items()}
             checkout.set_data(request, event, data)
             return redirect("events:checkout_details", slug=slug)
         except checkout.CheckoutError as exc:
@@ -134,7 +161,9 @@ def checkout_tickets(request, slug):
     if not selected and request.GET.get("ticket", "").isdigit():
         selected = {int(request.GET["ticket"]): 1}  # "Kies dit ticket" on the event page
     rows = [{"ticket": t, "qty": selected.get(t.pk, 0), "max": t.max_orderable} for t in tickets]
-    return _checkout_page(request, "tickets.html", event, 1, rows=rows, error=error)
+    selected_extras = checkout.get_extras(data)
+    extra_rows = [{"ticket": e, "qty": selected_extras.get(e.pk, 0), "max": e.max_orderable} for e in extras]
+    return _checkout_page(request, "tickets.html", event, 1, rows=rows, extra_rows=extra_rows, error=error)
 
 
 def checkout_details(request, slug):
@@ -143,32 +172,37 @@ def checkout_details(request, slug):
     if not checkout.get_quantities(data):
         return redirect("events:checkout_tickets", slug=slug)
 
+    questions = list(event.questions.all())
     if request.method == "POST":
-        form = DetailsForm(request.POST)
+        form = DetailsForm(request.POST, questions=questions)
         if form.is_valid():
             data.update({k: form.cleaned_data[k] for k in ("first_name", "last_name", "email")})
+            data["answers"] = {str(q.pk): form.cleaned_data[f"q_{q.pk}"] for q in questions}
             checkout.set_data(request, event, data)
             return redirect("events:checkout_overview", slug=slug)
     else:
         initial = {k: data.get(k, "") for k in ("first_name", "last_name", "email")}
-        form = DetailsForm(initial={**initial, "email_confirm": initial["email"]})
+        answers = {f"q_{k}": v for k, v in data.get("answers", {}).items()}
+        form = DetailsForm(initial={**initial, "email_confirm": initial["email"], **answers}, questions=questions)
     return _checkout_page(request, "details.html", event, 2, form=form)
 
 
 def checkout_overview(request, slug):
     event = _get_event(request, slug)
     data = checkout.get_data(request, event)
-    quantities = checkout.get_quantities(data)
+    quantities, extras = checkout.get_quantities(data), checkout.get_extras(data)
     if not quantities:
         return redirect("events:checkout_tickets", slug=slug)
     if not data.get("email"):
         return redirect("events:checkout_details", slug=slug)
+    if any(q.required and not data.get("answers", {}).get(str(q.pk)) for q in event.questions.all()):
+        return redirect("events:checkout_details", slug=slug)  # a required question was added meanwhile
 
     error = None
     if request.method == "POST":
         code = request.POST.get("discount_code", "").strip()
         try:
-            checkout.validate_discount(code, event, quantities)
+            checkout.validate_discount(code, event, quantities, extras)
             data["discount_code"] = code
             checkout.set_data(request, event, data)
             if "apply_discount" in request.POST:
@@ -183,14 +217,15 @@ def checkout_overview(request, slug):
             checkout.set_data(request, event, data)
 
     try:
-        discount, discount_amount = checkout.validate_discount(data.get("discount_code"), event, quantities)
+        discount, discount_amount = checkout.validate_discount(data.get("discount_code"), event, quantities, extras)
     except checkout.CheckoutError:
         discount, discount_amount = None, 0
         data.pop("discount_code", None)
         checkout.set_data(request, event, data)
-    rows, subtotal, total = checkout.price_breakdown(event, quantities, discount, discount_amount)
+    rows, subtotal, total = checkout.price_breakdown(event, quantities, discount, discount_amount, extras)
+    answers = [a for a in checkout.answer_list(event, data.get("answers")) if a[1]]
     return _checkout_page(request, "overview.html", event, 3, rows=rows, subtotal=subtotal, total=total,
-                          discount=discount, data=data, error=error)
+                          discount=discount, data=data, error=error, answers=answers)
 
 
 def checkout_success(request, slug):

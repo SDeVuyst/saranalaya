@@ -14,20 +14,20 @@ from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 from simple_history.admin import SimpleHistoryAdmin
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.contrib.filters.admin import RelatedDropdownFilter
 from unfold.decorators import action, display
-from unfold.widgets import UnfoldAdminColorInputWidget
+from unfold.widgets import UnfoldAdminColorInputWidget, UnfoldAdminTextareaWidget
 
 from admin_app.sites import saranalaya_admin_site
 
 from . import attendance, themes
-from .models import (DiscountCode, DiscountType, Event, EventFAQ, EventPhoto, EventStatus, Participant, Payment,
-                     PaymentStatus, Ticket)
+from .models import (DiscountCode, DiscountType, Event, EventFAQ, EventPhoto, EventStatus, Extra, OrderExtra, Participant,
+                     Payment, PaymentStatus, Question, Ticket)
 from .views import preview_token
 
 PAYMENT_LABELS = {
@@ -89,6 +89,32 @@ class TicketInline(StackedInline):
               ("access_start", "access_end"), ("order", "disabled"))
     ordering_field = "order"
     hide_ordering_field = True
+    tab_after_sales = True  # position in the event form's tab row, see _tabs.html
+
+
+class ExtraInline(StackedInline):
+    model = Extra
+    extra = 0
+    tab = True
+    tab_after_sales = True
+    fields = (("title", "price"), "description", ("stock", "max_per_order"), ("icon", "disabled"), "order")
+    ordering_field = "order"
+    hide_ordering_field = True
+
+
+class QuestionInline(StackedInline):
+    model = Question
+    extra = 0
+    tab = True
+    tab_after_sales = True
+    fields = (("label", "kind"), ("help_text", "required"), "choices", "order")
+    ordering_field = "order"
+    hide_ordering_field = True
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "choices":
+            kwargs["widget"] = UnfoldAdminTextareaWidget(attrs={"rows": 4})
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 class PhotoInline(TabularInline):
@@ -104,9 +130,20 @@ class FAQInline(StackedInline):
     model = EventFAQ
     extra = 0
     tab = True
+    verbose_name_plural = _("FAQ")
     fields = ("question", "answer", "order")
     ordering_field = "order"
     hide_ordering_field = True
+
+
+class OrderExtraInline(TabularInline):
+    model = OrderExtra
+    extra = 0
+    can_delete = False
+    fields = readonly_fields = ("extra", "quantity", "unit_price")
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class PaymentParticipantInline(TabularInline):
@@ -127,7 +164,8 @@ class EventAdmin(SimpleHistoryAdmin, ModelAdmin):
     search_fields = ("title", "subtitle", "location_short")
     prepopulated_fields = {"slug": ("title",)}
     readonly_fields = ("live_preview",)
-    inlines = [TicketInline, PhotoInline, FAQInline]
+    inlines = [TicketInline, ExtraInline, QuestionInline, PhotoInline, FAQInline]
+    change_form_template = "events/admin/event_change_form.html"
     change_form_before_template = "events/admin/event_summary.html"
     warn_unsaved_form = True
 
@@ -169,7 +207,9 @@ class EventAdmin(SimpleHistoryAdmin, ModelAdmin):
 
     @display(description=_("Sold"))
     def display_sales(self, obj):
-        pct = min(round(100 * obj.sold / obj.max_participants), 100) if obj.max_participants else 0
+        if not obj.max_participants:
+            return format_html('<span class="text-sm">{} {}</span>', obj.sold, _("sold"))
+        pct = min(round(100 * obj.sold / obj.max_participants), 100)
         return format_html(
             '<div class="w-40"><div class="flex justify-between text-xs mb-1"><span>{} / {}</span><span>{}%</span></div>'
             '<div class="ev-progress"><div style="width:{}%"></div></div></div>',
@@ -282,10 +322,14 @@ def event_summary(event):
     for t in event.ticket_set.all():
         t_sold = participants.filter(Q(payment__status=PaymentStatus.PAID) | Q(payment__isnull=True), ticket=t).count()
         tickets.append({"ticket": t, "sold": t_sold, "pct": min(round(100 * t_sold / t.max_participants), 100) if t.max_participants else 0})
+    extras = [{"extra": e, "sold": e.orderextra_set.filter(payment__status=PaymentStatus.PAID).aggregate(n=Sum("quantity"))["n"] or 0}
+              for e in event.extras.all()]
+    remaining = event.remaining_tickets
     return {
+        "extra_stats": extras,
         "summary": {
             "sold": sold, "pending": pending, "checked_in": checked_in, "revenue": revenue,
-            "max": event.max_participants, "remaining": event.remaining_tickets,
+            "max": event.max_participants, "remaining": _("Unlimited") if remaining is None else remaining,
             "pct": min(round(100 * sold / event.max_participants), 100) if event.max_participants else 0,
             "sales_open": event.sales_open,
         },
@@ -296,7 +340,7 @@ def event_summary(event):
 # PARTICIPANTS #
 @admin.register(Participant, site=saranalaya_admin_site)
 class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ["display_header", "display_event", "ticket", "payment_status", "attendance"]
+    list_display = ["display_header", "display_event", "display_ticket", "payment_status", "attendance"]
     list_select_related = ("ticket__event", "payment")
     ordering = ("-id",)
     search_fields = ("first_name", "last_name", "mail", "payment__mollie_id")
@@ -309,7 +353,18 @@ class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
     list_filter_submit = True
     actions = ["export_csv", "mark_attended", "mark_not_attended"]
     actions_detail = ["generate_ticket", "generate_tickets", "generate_qr_code", "send_confirmation_email"]
-    readonly_fields = ("random_seed",)
+    readonly_fields = ("random_seed", "display_event_link", "display_answers")
+    fieldsets = (
+        (None, {"fields": ("display_event_link", "ticket", ("first_name", "last_name"), "mail", "attended", "description")}),
+        (_("Order and payment"), {"fields": ("payment", "display_answers", "random_seed")}),
+    )
+
+    def changelist_view(self, request, extra_context=None):
+        # Filtered on one event: say so in the page title.
+        event = Event.objects.filter(pk=request.GET.get("ticket__event__id__exact") or None).first()
+        if event:
+            extra_context = {**(extra_context or {}), "title": _("Participants: %(event)s") % {"event": event.title}}
+        return super().changelist_view(request, extra_context)
 
     @display(description=_("Participant"), header=True, ordering="last_name")
     def display_header(self, obj):
@@ -317,7 +372,27 @@ class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
 
     @display(description=_("Event"), ordering="ticket__event__start_date")
     def display_event(self, obj):
-        return obj.ticket.event
+        event = obj.ticket.event
+        return format_html('<div class="font-semibold text-font-important-light dark:text-font-important-dark">{}</div>'
+                           '<div class="text-xs text-base-500">{}</div>',
+                           event.title, timezone.localtime(event.start_date).strftime("%d/%m/%Y"))
+
+    @display(description=_("Ticket"), ordering="ticket__title")
+    def display_ticket(self, obj):
+        return obj.ticket.title
+
+    @display(description=_("Event"))
+    def display_event_link(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        event = obj.ticket.event
+        return format_html('<a class="font-semibold text-primary-600" href="{}">{}</a> · {}',
+                           reverse("admin:events_event_change", args=[event.pk]), event.title,
+                           timezone.localtime(event.start_date).strftime("%d/%m/%Y %H:%M"))
+
+    @display(description=_("Answers"))
+    def display_answers(self, obj):
+        return answers_html(obj.payment.answers if obj and obj.payment else [])
 
     @display(description=_("Payment Status"), label=PAYMENT_LABELS | {"manual": "info"})
     def payment_status(self, obj):
@@ -335,10 +410,15 @@ class ParticipantAdmin(SimpleHistoryAdmin, ModelAdmin):
         response["Content-Disposition"] = 'attachment; filename="deelnemers.csv"'
         response.write("﻿")  # Excel needs the BOM for UTF-8
         writer = csv.writer(response, delimiter=";")
-        writer.writerow(["Voornaam", "Achternaam", "E-mail", "Evenement", "Ticket", "Betaling", "Aanwezig"])
-        for p in queryset.select_related("ticket__event", "payment"):
-            writer.writerow([p.first_name, p.last_name, p.mail, p.ticket.event, p.ticket,
-                             p.payment.get_status_display() if p.payment else "Manueel", "ja" if p.attended else "nee"])
+        participants = list(queryset.select_related("ticket__event", "payment").prefetch_related("payment__extras__extra"))
+        questions = list(dict.fromkeys(q for p in participants if p.payment for q, _a in p.payment.answers))
+        writer.writerow(["Voornaam", "Achternaam", "E-mail", "Evenement", "Ticket", "Betaling", "Aanwezig", "Extra's (bestelling)", *questions])
+        for p in participants:
+            answers = dict(p.payment.answers) if p.payment else {}
+            extras = ", ".join(str(e) for e in p.payment.extras.all()) if p.payment else ""
+            writer.writerow([p.first_name, p.last_name, p.mail, p.ticket.event, p.ticket.title,
+                             p.payment.get_status_display() if p.payment else "Manueel", "ja" if p.attended else "nee",
+                             extras, *(answers.get(q, "") for q in questions)])
         return response
 
     @action(description=_("Mark as attended"), icon="how_to_reg")
@@ -388,8 +468,9 @@ class PaymentAdmin(SimpleHistoryAdmin, ModelAdmin):
     list_filter = ("status", ("event", RelatedDropdownFilter))
     list_filter_submit = True
     search_fields = ("first_name", "last_name", "mail", "mollie_id")
-    readonly_fields = ("mollie_id", "subtotal", "discount_amount", "discount_code", "created_at")
-    inlines = [PaymentParticipantInline]
+    readonly_fields = ("mollie_id", "subtotal", "discount_amount", "discount_code", "created_at", "display_answers")
+    exclude = ("answers",)
+    inlines = [PaymentParticipantInline, OrderExtraInline]
     actions = ["resend_emails"]
     actions_detail = ["generate_ticket", "resend_email"]
 
@@ -400,6 +481,10 @@ class PaymentAdmin(SimpleHistoryAdmin, ModelAdmin):
     @display(description=_("Discount"))
     def display_discount(self, obj):
         return f"− € {obj.discount_amount} ({obj.discount_code})" if obj.discount_code_id else "—"
+
+    @display(description=_("Answers"))
+    def display_answers(self, obj):
+        return answers_html(obj.answers if obj else [])
 
     @display(description=_("Status"), label=PAYMENT_LABELS)
     def payment_status(self, obj):
@@ -426,25 +511,6 @@ class PaymentAdmin(SimpleHistoryAdmin, ModelAdmin):
             payment.send_mail()
             sent += 1
         messages.success(request, _("Tickets resent for %(n)s paid orders.") % {"n": sent})
-
-
-# TICKETS #
-@admin.register(Ticket, site=saranalaya_admin_site)
-class TicketAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ("display_header", "event", "price", "participants_count", "remaining_tickets", "is_sold_out")
-    list_select_related = ("event",)
-    list_filter = (("event", RelatedDropdownFilter), "disabled")
-    list_filter_submit = True
-    ordering = ("-event__start_date", "order")
-    search_fields = ("title", "description", "event__title")
-
-    @display(description=_("Ticket"), header=True)
-    def display_header(self, obj):
-        return obj.title, obj.subtitle
-
-    @display(description=_("Sold out"), label={True: "danger", False: "success"})
-    def is_sold_out(self, obj):
-        return obj.is_sold_out, _("Sold out!") if obj.is_sold_out else _("Available")
 
 
 # DISCOUNT CODES #
@@ -478,6 +544,12 @@ class DiscountCodeAdmin(SimpleHistoryAdmin, ModelAdmin):
         return valid, _("Valid") if valid else _("Not valid")
 
 
+def answers_html(answers):
+    if not answers:
+        return "—"
+    return format_html_join("", '<div class="mb-1"><span class="text-base-500">{}</span><br>{}</div>', answers)
+
+
 def upcoming_events_summary():
     """Upcoming events with sales numbers, for the admin dashboard."""
     events = Event.objects.filter(end_date__gte=timezone.now()).order_by("start_date")[:4]
@@ -485,5 +557,5 @@ def upcoming_events_summary():
     for e in events:
         summary = event_summary(e)["summary"]
         rows.append({"event": e, "url": reverse("admin:events_event_change", args=[e.pk]),
-                     "label": f"{summary['sold']} / {summary['max']}", **summary})
+                     "label": f"{summary['sold']} / {summary['max']}" if summary["max"] else str(summary["sold"]), **summary})
     return rows

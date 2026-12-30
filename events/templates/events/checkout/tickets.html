@@ -5,24 +5,21 @@
   {% csrf_token %}
   <div class="qty-list">
     {% for row in rows %}
-    <div class="qty-row{% if row.max < 1 %} is-disabled{% endif %}" data-price="{{ row.ticket.price.amount|stringformat:'s' }}">
-      <div class="qty-row__info">
-        <strong>{% if row.ticket.icon %}<i class="bi bi-{{ row.ticket.icon }}"></i> {% endif %}{{ row.ticket.title }}</strong>
-        {% if row.ticket.subtitle %}<span>{{ row.ticket.subtitle }}</span>{% endif %}
-        <span class="qty-row__price">{% if row.ticket.is_free %}Gratis{% else %}€ {{ row.ticket.price.amount|floatformat:2 }}{% endif %}</span>
-      </div>
-      {% if row.max < 1 %}
-        <span class="badge">Uitverkocht</span>
-      {% else %}
-      <div class="stepper">
-        <button type="button" class="stepper__btn" data-step="-1" aria-label="Minder {{ row.ticket.title }}"><i class="bi bi-dash-lg"></i></button>
-        <input type="number" name="ticket_{{ row.ticket.pk }}" value="{{ row.qty }}" min="0" max="{{ row.max }}" inputmode="numeric" aria-label="Aantal {{ row.ticket.title }}">
-        <button type="button" class="stepper__btn" data-step="1" aria-label="Meer {{ row.ticket.title }}"><i class="bi bi-plus-lg"></i></button>
-      </div>
-      {% endif %}
-    </div>
+    {% include "events/checkout/_qty_row.html" with prefix="ticket" %}
     {% endfor %}
   </div>
+
+  {% if extra_rows %}
+  <div class="qty-extras">
+    <h2 class="qty-extras__title">Extra's</h2>
+    <p class="qty-extras__intro">Bestel ze nu al mee, dan krijg je ze bij aankomst.</p>
+    <div class="qty-list">
+      {% for row in extra_rows %}
+      {% include "events/checkout/_qty_row.html" with prefix="extra" is_extra=True %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   <div class="panel__foot">
     <div class="total">Totaal <strong id="total">€ 0,00</strong></div>
@@ -42,7 +39,7 @@
       if (!input) return;
       const max = +input.max, value = Math.max(0, Math.min(max, parseInt(input.value) || 0));
       input.value = value;
-      count += value;
+      if (!("extra" in row.dataset)) count += value;  // extras alone are not an order
       total += value * parseFloat(row.dataset.price);
     });
     const totalEl = document.getElementById("total"), text = fmt.format(total);

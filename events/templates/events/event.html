@@ -87,7 +87,7 @@
     <div class="section__head">
       <p class="section__eyebrow">Tickets</p>
       <h2 class="section__title">Kies je ticket</h2>
-      {% if event.sales_open and event.remaining_tickets <= 20 %}<p class="section__lead">Nog maar {{ event.remaining_tickets }} plaatsen beschikbaar!</p>{% endif %}
+      {% if event.sales_open and event.remaining_tickets is not None and event.remaining_tickets <= 20 %}<p class="section__lead">Nog maar {{ event.remaining_tickets }} plaatsen beschikbaar!</p>{% endif %}
     </div>
     <div class="ticket-grid">
       {% for ticket in tickets %}

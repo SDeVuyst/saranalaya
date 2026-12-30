@@ -5,7 +5,7 @@
   {% csrf_token %}
   <p class="panel__intro">Je tickets worden naar dit e-mailadres gestuurd.</p>
   <div class="form-grid">
-    {% for field in form %}
+    {% for field in form.contact_fields %}
     <label class="field{% if field.errors %} has-error{% endif %}">
       <span>{{ field.label }}</span>
       <input type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" value="{{ field.value|default:'' }}" required
@@ -14,6 +14,42 @@
     </label>
     {% endfor %}
   </div>
+
+  {% with questions=form.question_fields %}
+  {% if questions %}
+  <div class="questions">
+    <h2 class="questions__title">Nog enkele vragen</h2>
+    {% for field in questions %}
+    {% with q=field.field.question %}
+    {% if q.kind == "checkbox" %}
+    <label class="field field--check{% if field.errors %} has-error{% endif %}">
+      <input type="checkbox" name="{{ field.html_name }}" {% if field.value %}checked{% endif %}{% if q.required %} required{% endif %}>
+      <span>{{ q.label }}{% if q.required %} *{% endif %}</span>
+      {% if q.help_text %}<small class="field__help">{{ q.help_text }}</small>{% endif %}
+      {% for error in field.errors %}<small class="field__error">{{ error }}</small>{% endfor %}
+    </label>
+    {% else %}
+    <label class="field{% if field.errors %} has-error{% endif %}">
+      <span>{{ q.label }}{% if q.required %} *{% endif %}</span>
+      {% if q.kind == "choice" %}
+      <select name="{{ field.html_name }}"{% if q.required %} required{% endif %}>
+        {% for value, text in field.field.choices %}<option value="{{ value }}"{% if field.value == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+      {% elif q.kind == "textarea" %}
+      <textarea name="{{ field.html_name }}" rows="3"{% if q.required %} required{% endif %}>{{ field.value|default:'' }}</textarea>
+      {% else %}
+      <input type="text" name="{{ field.html_name }}" value="{{ field.value|default:'' }}"{% if q.required %} required{% endif %}>
+      {% endif %}
+      {% if q.help_text %}<small class="field__help">{{ q.help_text }}</small>{% endif %}
+      {% for error in field.errors %}<small class="field__error">{{ error }}</small>{% endfor %}
+    </label>
+    {% endif %}
+    {% endwith %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
   <div class="panel__foot">
     <a class="btn btn--ghost" href="{% url 'events:checkout_tickets' event.slug %}"><i class="bi bi-arrow-left"></i> Terug</a>
     <button type="submit" class="btn btn--primary">Verder <i class="bi bi-arrow-right"></i></button>
